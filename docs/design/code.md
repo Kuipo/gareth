@@ -56,7 +56,9 @@ If a service needs to change a player in a new way, add a method to `Player`.
   ([BSP0019](../coding-rules.md#bsp0019)). That goes for the dashboard's endpoints too: a notice's longest title is a
   rule, so it's in `Notice`.
 - A response view model that takes some work to build has a `From(...)` method. An answer that isn't JSON is an `IResult`
-  of its own, like `NoticePage` or `DownloadResult`.
+  of its own, like `NoticePageResult` or `DownloadResult`. A page is a Razor component, like `NoticePage.razor`
+  ([BSP0028](../coding-rules.md#bsp0028)). The game shows it in a web view that reports an error when anything the page
+  asks for fails, so a page has its styles in it and no scripts.
 - Every route has a name, `.WithName("QuestStart")`, and is listed in [routes.txt](../routes.txt). A test checks the
   list against the server, so update it when you add or rename a route.
 - To refuse a request, throw a `GameException` ([BSP0012](../coding-rules.md#bsp0012)). Only a few error codes keep
@@ -70,6 +72,7 @@ If a service needs to change a player in a new way, add a method to `Player`.
 - `Player` is split into partial files by topic, like `Player.Equipments.cs`.
 - Each aggregate root has one repository interface, and the repository lives in Infrastructure. Nothing else loads or
   saves it, and it only writes the domain object it's given ([BSP0024](../coding-rules.md#bsp0024)).
+- A save checks that nobody else saved first ([BSP0030](../coding-rules.md#bsp0030)). See [Data](data.md).
 - `Providers/` has the interfaces for game data, randomness and ids, and the game data records.
 - Every game number comes from the game's data or from what the game sends. Don't make one up, and don't add a
   fallback for data the game always has.
