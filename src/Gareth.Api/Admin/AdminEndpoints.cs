@@ -5,6 +5,8 @@ using Gareth.Api.Protocol;
 using Gareth.Application.Calendars;
 using Gareth.Application.Identity;
 using Gareth.Application.Operations;
+using Gareth.Domain.Inventories;
+using Gareth.Domain.Players;
 using Gareth.Domain.SharedKernel;
 using Gareth.Infrastructure.Providers.Signing;
 using Gareth.Shared;
@@ -24,6 +26,11 @@ public static class AdminEndpoints
 
         admin.MapGet(AdminRoutes.Status, GetStatusAsync).WithName("AdminStatus");
         admin.MapGet(AdminRoutes.Accounts, ListAccountsAsync).WithName("AdminAccounts");
+        admin.MapGet(AdminRoutes.Account, GetAccountAsync).WithName("AdminAccount");
+        admin.MapPut(AdminRoutes.AccountGil, SetAccountGilAsync).WithName("AdminSetAccountGil");
+        admin.MapPut(AdminRoutes.AccountCrystals, SetAccountCrystalsAsync).WithName("AdminSetAccountCrystals");
+        admin.MapPut(AdminRoutes.AccountTraderPoints, SetAccountTraderPointsAsync).WithName("AdminSetAccountTraderPoints");
+        admin.MapPut(AdminRoutes.AccountUpgradeItem, SetAccountUpgradeItemAsync).WithName("AdminSetAccountUpgradeItem");
         admin.MapGet(AdminRoutes.Requests, ListRequestsAsync).WithName("AdminRequests");
         admin.MapPost(AdminRoutes.Imports, ImportAccountAsync).WithName("AdminImportAccount");
         admin.MapGet(AdminRoutes.Calendar, GetCalendar).WithName("AdminCalendar");
@@ -56,6 +63,122 @@ public static class AdminEndpoints
                 overview.Player?.Name,
                 overview.Account.RegisteredAt))
             .ToList());
+
+    private static async Task<IResult> GetAccountAsync(long userId, IAccountBalanceService balances)
+    {
+        var id = UserId.From(userId);
+        if (id is null || await balances.GetAsync(id) is not { } balance)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(SummaryOf(balance));
+    }
+
+    private static Task<IResult> SetAccountGilAsync(long userId, AccountBalanceChange change, IAccountBalanceService balances) =>
+        SetAccountBalanceAsync(userId, change, balances.SetGilAsync);
+
+    private static Task<IResult> SetAccountCrystalsAsync(long userId, AccountBalanceChange change, IAccountBalanceService balances) =>
+        SetAccountBalanceAsync(userId, change, balances.SetFreeCrystalsAsync);
+
+    private static async Task<IResult> SetAccountTraderPointsAsync(
+        long userId, long masterLotteryPointItemId, AccountBalanceChange change, IAccountBalanceService balances)
+    {
+        var id = UserId.From(userId);
+        if (id is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        AccountBalanceUpdate update;
+        try
+        {
+            update = await balances.SetTraderPointsAsync(id, masterLotteryPointItemId, change.ExpectedAmount, change.Amount);
+        }
+        catch (GameException exception) when (exception.ErrorType is GameErrorType.PlayerNotFound or GameErrorType.TraderPointItemNotFound)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (update.Stale)
+        {
+            throw new GameException(GameErrorType.AccountBalanceChanged);
+        }
+
+        return TypedResults.Ok(SummaryOf(update.Balance));
+    }
+
+    private static async Task<IResult> SetAccountUpgradeItemAsync(
+        long userId, long masterItemId, AccountBalanceChange change, IAccountBalanceService balances)
+    {
+        var id = UserId.From(userId);
+        if (id is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        AccountBalanceUpdate update;
+        try
+        {
+            update = await balances.SetUpgradeItemAsync(id, masterItemId, change.ExpectedAmount, change.Amount);
+        }
+        catch (GameException exception) when (exception.ErrorType is GameErrorType.PlayerNotFound or GameErrorType.UpgradeItemNotFound)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (update.Stale)
+        {
+            throw new GameException(GameErrorType.AccountBalanceChanged);
+        }
+
+        return TypedResults.Ok(SummaryOf(update.Balance));
+    }
+
+    private static async Task<IResult> SetAccountBalanceAsync(
+        long userId, AccountBalanceChange change, Func<UserId, int, int, Task<AccountBalanceUpdate>> setAsync)
+    {
+        var id = UserId.From(userId);
+        if (id is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (change.ExpectedAmount is < 0 or > Balances.PointLimit || change.Amount is < 0 or > Balances.PointLimit)
+        {
+            throw new GameException(GameErrorType.AccountBalanceInvalid);
+        }
+
+        AccountBalanceUpdate update;
+        try
+        {
+            update = await setAsync(id, change.ExpectedAmount, change.Amount);
+        }
+        catch (GameException exception) when (exception.ErrorType == GameErrorType.PlayerNotFound)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (update.Stale)
+        {
+            throw new GameException(GameErrorType.AccountBalanceChanged);
+        }
+
+        return TypedResults.Ok(SummaryOf(update.Balance));
+    }
+
+    private static AccountBalanceSummary SummaryOf(AccountBalanceOverview balance) =>
+        new(balance.UserId, balance.Name, balance.Gil, balance.FreeCrystals)
+        {
+            TraderPoints = balance.TraderPoints.Count == 0
+                ? Array.Empty<TraderPointSummary>()
+                : [.. balance.TraderPoints.Select(point => new TraderPointSummary(
+                    point.MasterLotteryPointItemId, point.Name, point.Quantity, point.MaxLimit, point.IsOpen))],
+            UpgradeItems = balance.UpgradeItems.Count == 0
+                ? Array.Empty<UpgradeItemSummary>()
+                : [.. balance.UpgradeItems.Select(item => new UpgradeItemSummary(
+                    item.MasterItemId, item.Name, item.Category, item.Quantity, item.MaxLimit, item.IsOpen))],
+        };
 
     private static async Task<IResult> ListRequestsAsync(IRequestLogService requestLogService, int? count) =>
         TypedResults.Ok((await requestLogService.ListRecentAsync(count ?? DefaultRequestCount))
