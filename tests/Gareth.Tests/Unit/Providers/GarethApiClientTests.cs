@@ -341,7 +341,7 @@ public sealed class GarethApiClientTests : IDisposable
     public async Task Test21()
     {
         Given("the api will import Trevor's progress onto a registered destination account");
-        _responseContent = """{"userId":1000001,"name":"Trevor","version":8}""";
+        _responseContent = """{"userId":1000001,"name":"Trevor"}""";
         using var player = JsonDocument.Parse("""{"name":"Trevor","gems":40}""");
         var package = new PlayerTransferPackage(1, 1000002, "Trevor", player.RootElement.Clone())
         {
@@ -358,7 +358,7 @@ public sealed class GarethApiClientTests : IDisposable
         using var sent = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(Xunit.TestContext.Current.CancellationToken));
         sent.RootElement.GetProperty("expectedTargetVersion").GetInt64().Should().Be(7);
         sent.RootElement.GetProperty("package").GetProperty("sourceUserId").GetInt64().Should().Be(1000002);
-        result.Should().Be(new AccountPlayerImportSummary(1000001, "Trevor", 8));
+        result.Should().Be(new AccountPlayerImportSummary(1000001, "Trevor"));
     }
 
     [Fact(DisplayName = "Gareth api client should reject an empty player export response")]
@@ -562,7 +562,7 @@ public sealed class GarethApiClientTests : IDisposable
     public async Task Test33()
     {
         Given("the api responds with the updated story event EP");
-        _responseContent = """{"userId":1000001,"name":"Quilta","lucre":1200,"freeCrystals":80,"eventPoints":[{"masterPointId":401020011,"name":"Story Event 1 EP","quantity":9999,"maxLimit":999999999,"isOpen":true}]}""";
+        _responseContent = """{"userId":1000001,"name":"Quilta","lucre":1200,"freeCrystals":80,"eventPoints":[{"masterPointId":401020011,"name":"EP (Trail to the Toughest)","quantity":9999,"maxLimit":999999999,"isOpen":true}]}""";
 
         When("I set the selected story event EP");
         var account = await _apiClient.SetEventPointsAsync(1000001, 401020011,
@@ -575,7 +575,7 @@ public sealed class GarethApiClientTests : IDisposable
         (await request.Content!.ReadAsStringAsync(Xunit.TestContext.Current.CancellationToken))
             .Should().Be("""{"expectedAmount":1548,"amount":9999}""");
         account.EventPoints.Should().ContainSingle().Which
-            .Should().Be(new EventPointSummary(401020011, "Story Event 1 EP", 9999, 999999999, true));
+            .Should().Be(new EventPointSummary(401020011, "EP (Trail to the Toughest)", 9999, 999999999, true));
     }
 
     private const string NoticeJson = """{"id":"notice-1","title":"Welcome","html":"<p>Body</p>","startsAt":"2026-12-26T16:05:00+00:00","endsAt":"2026-12-31T16:00:00+00:00"}""";
