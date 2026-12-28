@@ -31,3 +31,8 @@ BSP0023 | Design | Error | EndpointShapeAnalyzer, [Documentation](../../docs/cod
 BSP0024 | Design | Error | StoredTypeOwnerAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0024)
 BSP0025 | Design | Error | ProjectReferenceAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0025)
 BSP0026 | Design | Error | PlayerSaveAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0026)
+BSP0027 | Testing | Error | PagesThroughScreenAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0027)
+BSP0028 | Design | Error | HtmlInRazorAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0028)
+BSP0029 | Design | Error | CleanMarkupAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0029)
+BSP0030 | Design | Error | SaveWithVersionAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0030)
+BSP0031 | Testing | Error | OwnAnswerModelsAnalyzer, [Documentation](../../docs/coding-rules.md#bsp0031)

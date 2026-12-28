@@ -18,11 +18,15 @@ public interface IGarethApiClient
 
     Task<AccountBalanceSummary> SetFreeCrystalsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
+    Task<AccountBalanceSummary> SetSpellShardsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+
+    Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+
     Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
     Task<AccountBalanceSummary> SetTraderPointsAsync(long userId, long masterLotteryPointItemId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
-    Task<AccountBalanceSummary> SetUpgradeItemAsync(long userId, long masterItemId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+    Task<AccountBalanceSummary> SetInventoryItemAsync(long userId, long masterItemId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<RequestLogEntry>> ListRequestsAsync(int count, CancellationToken cancellationToken = default);
 
@@ -31,6 +35,16 @@ public interface IGarethApiClient
     Task<GameCalendarStatus> ChangeGameDateAsync(string gameDate, CancellationToken cancellationToken = default);
 
     Task<GameCalendarStatus> OpenEventAsync(long masterQuestEpisodeId, CancellationToken cancellationToken = default);
+
+    Task<GameCalendarStatus> OpenHarvestAsync(long masterLotteryShopId, CancellationToken cancellationToken = default);
+
+    Task<GameCalendarStatus> ReplayFromLaunchAsync(CancellationToken cancellationToken = default);
+
+    Task<GiftOptions> ListGiftOptionsAsync(CancellationToken cancellationToken = default);
+
+    Task<GiftDelivery> SendGiftAsync(long userId, GiftSending gift, CancellationToken cancellationToken = default);
+
+    Task<GiftDelivery> SendGiftToEveryoneAsync(GiftSending gift, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<NoticeRecord>> ListNoticesAsync(CancellationToken cancellationToken = default);
 

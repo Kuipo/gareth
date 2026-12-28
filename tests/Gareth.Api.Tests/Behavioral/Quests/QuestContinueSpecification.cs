@@ -1,6 +1,7 @@
-using Gareth.Api.Protocol.ViewModels;
-using Gareth.Api.Quests;
-using Gareth.Domain.Providers;
+using Gareth.Api.Tests.TestModels.Protocol;
+using Gareth.Api.Tests.TestModels.Quests;
+using Gareth.Api.Tests.TestModels.Users;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -46,8 +47,6 @@ public class QuestContinueSpecification : IClassFixture<WebApplicationFactoryFix
                 ? _questChapter
                 : new QuestChapterMasterInfo(masterQuestChapterId, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -58,7 +57,12 @@ public class QuestContinueSpecification : IClassFixture<WebApplicationFactoryFix
         var response = await ContinueAsync();
 
         Then("I expect two continues left and 70 gems");
-        await response.ShouldBeOkWithGameResponseAsync(new QuestContinueResponseViewModel(0, 2, new GemStructViewModel(0, 70)));
+        await response.ShouldBeOkWithGameResponseAsync(new TestQuestContinueResponseViewModel
+        {
+            Code = 0,
+            RemainingContinueCount = 2,
+            Gem = new TestGemViewModel { ChargeAmount = 0, FreeAmount = 70 },
+        });
 
         Then("I expect the gems and the continue saved on the battle");
         _gameDatabaseProviderMock.Verify(
@@ -77,7 +81,7 @@ public class QuestContinueSpecification : IClassFixture<WebApplicationFactoryFix
         var response = await ContinueAsync();
 
         Then("I expect none left");
-        var body = await response.ReadGameContentAsAsync<QuestContinueResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestQuestContinueResponseViewModel>();
         body.RemainingContinueCount.Should().Be(0);
     }
 

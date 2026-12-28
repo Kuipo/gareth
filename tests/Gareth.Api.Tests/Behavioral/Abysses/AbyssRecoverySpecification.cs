@@ -1,9 +1,9 @@
-using Gareth.Domain.Providers;
+using Gareth.Api.Tests.TestModels.Abysses;
+using Gareth.Api.Tests.TestModels.Protocol;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
-using Gareth.Api.Abysses;
-using Gareth.Api.Protocol.ViewModels;
 
 namespace Gareth.Api.Tests.Behavioral.Abysses;
 
@@ -53,10 +53,20 @@ public class AbyssRecoverySpecification : IClassFixture<WebApplicationFactoryFix
         var response = await PostAsync("/api/abyss/recovery");
 
         Then("I expect one try bought for 100 gems");
-        await response.ShouldBeOkWithGameResponseAsync(new AbyssRecoveryResponseViewModel(
-            0,
-            new AbyssTicketStructViewModel(AbyssId, 2, 1, 1, Defaults.UtcNowGameTime, Defaults.UtcNowGameTime),
-            new GemStructViewModel(0, 900)));
+        await response.ShouldBeOkWithGameResponseAsync(new TestAbyssRecoveryResponseViewModel
+        {
+            Code = 0,
+            UpdatedAbyssTicket = new TestAbyssTicketViewModel
+            {
+                MasterAbyssId = AbyssId,
+                ChallengeCount = 2,
+                RecoveryChallengeCount = 1,
+                DailyRecoveryChallengeCount = 1,
+                LastChallengedAt = Defaults.UtcNowUnixSeconds,
+                LastRecoveredAt = Defaults.UtcNowUnixSeconds,
+            },
+            UpdatedGem = new TestGemViewModel { ChargeAmount = 0, FreeAmount = 900 },
+        });
     }
 
     [Fact(DisplayName = "Abyss recovery should refuse a try past the daily limit")]

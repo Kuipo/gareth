@@ -1,7 +1,7 @@
 using Gareth.Domain.Characters;
 using Gareth.Domain.Gifts;
 using Gareth.Domain.Inventories;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 
 namespace Gareth.Domain.Players;
@@ -29,6 +29,12 @@ public sealed partial class Player
         var (gems, purpose) = _giftBox.PriceExtension(extendsType, masterDataProvider);
         _wallet.SpendGems(gems, purpose, purpose, now);
         _giftBox.Extend(extendsType);
+    }
+
+    public void SendGift(OperatorGift gift, IMasterDataProvider masterDataProvider, DateTimeOffset now)
+    {
+        gift.EnsureCanBeSent(masterDataProvider, now);
+        _giftBox.Send(gift, now);
     }
 
     public GiftReceipt ReceiveGifts(IReadOnlyList<string> giftIds, IMasterDataProvider masterDataProvider, DateTimeOffset now)

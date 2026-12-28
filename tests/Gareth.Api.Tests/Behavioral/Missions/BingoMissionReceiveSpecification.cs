@@ -1,5 +1,7 @@
+using Gareth.Api.Tests.TestModels.Missions;
+using Gareth.Api.Tests.TestModels.Protocol;
 using Gareth.Domain.Missions;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestMissionMasterData;
@@ -35,8 +37,6 @@ public class BingoMissionReceiveSpecification : IClassFixture<WebApplicationFact
         _masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         _masterDataProviderMock.SetUpMissions();
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -48,13 +48,13 @@ public class BingoMissionReceiveSpecification : IClassFixture<WebApplicationFact
 
         Then("I expect success, with every list empty and nothing null, so the game stays on the sheet");
         response.ShouldBeOk();
-        var body = await response.ReadGameJsonAsync();
-        body.ShouldContainNoNulls();
-        body.GetProperty("updatedMissions").GetArrayLength().Should().Be(0);
-        body.GetProperty("updatedPoints").GetArrayLength().Should().Be(0);
-        body.GetProperty("updatedBingoMissionSheets").GetArrayLength().Should().Be(0);
-        body.GetProperty("reward").GetProperty("items").GetArrayLength().Should().Be(0);
-        body.GetProperty("rewardMission").GetProperty("items").GetArrayLength().Should().Be(0);
+        var body = await response.ReadGameContentAsAsync<TestBingoMissionReceiveResponseViewModel>();
+        await response.ShouldContainNoNullsAsync();
+        body.UpdatedMissions.Should().BeEmpty();
+        body.UpdatedPoints.Should().BeEmpty();
+        body.UpdatedBingoMissionSheets.Should().BeEmpty();
+        body.Reward.Items.Should().BeEmpty();
+        body.RewardMission.Items.Should().BeEmpty();
     }
 
     [Fact(DisplayName = "Bingo mission receive should receive the cleared cells, count the full lines and pay the first line's reward")]
@@ -77,14 +77,14 @@ public class BingoMissionReceiveSpecification : IClassFixture<WebApplicationFact
 
         Then("I expect the four cells received with a potion each, one line, and the first line's 10 potions");
         response.ShouldBeOk();
-        var body = await response.ReadGameJsonAsync();
-        body.ShouldContainNoNulls();
-        body.GetProperty("updatedMissions").EnumerateArray().Count(mission => mission.GetProperty("status").GetInt32() == 3).Should().Be(4);
-        body.GetProperty("rewardMission").GetProperty("items").GetRawText().Should().Be($$"""[{"masterItemId":{{PotionId}},"quantity":4}]""");
-        body.GetProperty("reward").GetProperty("items").GetRawText().Should().Be($$"""[{"masterItemId":{{PotionId}},"quantity":14}]""");
-        body.GetProperty("updatedBingoMissionSheets").GetRawText().Should().Be($$"""[{"masterBingoMissionSheetId":{{FirstSheetId}},"bingoLineCount":1}]""");
-        body.GetProperty("updatedPoints").EnumerateArray().Should().Contain(point =>
-            point.GetRawText() == $$"""{"masterPointId":{{MissionPointId}},"quantity":4}""");
+        var body = await response.ReadGameContentAsAsync<TestBingoMissionReceiveResponseViewModel>();
+        await response.ShouldContainNoNullsAsync();
+        body.UpdatedMissions.Count(mission => mission.Status == 3).Should().Be(4);
+        body.RewardMission.Items.Should().Equal(new TestItemViewModel { MasterItemId = PotionId, Quantity = 4 });
+        body.Reward.Items.Should().Equal(new TestItemViewModel { MasterItemId = PotionId, Quantity = 14 });
+        body.UpdatedBingoMissionSheets.Should().Equal(
+            new TestBingoMissionSheetViewModel { MasterBingoMissionSheetId = FirstSheetId, BingoLineCount = 1 });
+        body.UpdatedPoints.Should().Contain(new TestPointViewModel { MasterPointId = MissionPointId, Quantity = 4 });
         _player.BingoSheets.Should().Equal(new BingoSheetDataModel { MasterBingoMissionSheetId = FirstSheetId, LineCount = 1 });
     }
 
@@ -101,15 +101,15 @@ public class BingoMissionReceiveSpecification : IClassFixture<WebApplicationFact
         var response = await _httpClient.PostGameAsync("/api/bingomission/receive", _request, Defaults.PlayerId);
 
         Then("I expect 8 lines, the potions of lines 1 to 8 and the completion character");
-        var body = await response.ReadGameJsonAsync();
-        body.GetProperty("updatedBingoMissionSheets").GetRawText().Should().Be($$"""[{"masterBingoMissionSheetId":{{FirstSheetId}},"bingoLineCount":8}]""");
-        body.GetProperty("reward").GetProperty("characters").EnumerateArray().Single()
-            .GetProperty("masterCharacterId").GetInt64().Should().Be(RewardCharacterId);
+        var body = await response.ReadGameContentAsAsync<TestBingoMissionReceiveResponseViewModel>();
+        body.UpdatedBingoMissionSheets.Should().Equal(
+            new TestBingoMissionSheetViewModel { MasterBingoMissionSheetId = FirstSheetId, BingoLineCount = 8 });
+        body.Reward.Characters.Single()
+            .MasterCharacterId.Should().Be(RewardCharacterId);
         _player.Items.Single(item => item.MasterId == PotionId).Quantity.Should().Be(9 + (10 + 20 + 30 + 40 + 50 + 60 + 70 + 80));
 
         Then("I expect the second sheet's cells sent so the game can show them");
-        body.GetProperty("updatedMissions").EnumerateArray().Should().Contain(mission =>
-            mission.GetRawText() == $$"""{"masterMissionId":{{SecondCellMissionId}},"progress":0,"status":1}""");
+        body.UpdatedMissions.Should().Contain(new TestMissionViewModel { MasterMissionId = SecondCellMissionId, Progress = 0, Status = 1 });
     }
 
     [Fact(DisplayName = "Bingo mission receive should refuse a sheet that does not exist")]
@@ -122,5 +122,28 @@ public class BingoMissionReceiveSpecification : IClassFixture<WebApplicationFact
         Then("I expect a bingo sheet not found error");
         await response.ShouldBeTheFollowingServiceExceptionBadRequestAsync(
             "BingoSheetNotFound", "This bingo sheet does not exist.", "Bingo sheet 8003029999 does not exist.");
+    }
+
+    [Fact(DisplayName = "Bingo mission receive should complete a sheet whose last cell asks for a tower floor, cleared in the season open now")]
+    public async Task Test5()
+    {
+        Given("a cell asking for a floor of the tower season that opens tomorrow, its floor cleared today, and the other eight cells received");
+        _masterDataProviderMock.SetUpTowerCellOfNextSeason();
+        _player = _player with
+        {
+            QuestChapters = [new QuestChapterDataModel { MasterQuestChapterId = OpenSeasonFloorId, PlayCount = 1, ClearCount = 1, ClearTime = 60 }],
+            Missions = [.. Enumerable.Range(1, 8).Select(cell => Record(FirstCellMissionId + cell, 3, MissionStatus.Received))],
+            BingoSheets = [new BingoSheetDataModel { MasterBingoMissionSheetId = FirstSheetId, LineCount = 5 }],
+        };
+
+        When("I open the sheet");
+        var response = await _httpClient.PostGameAsync("/api/bingomission/receive", _request, Defaults.PlayerId);
+
+        Then("I expect the cell received and the sheet complete");
+        response.ShouldBeOk();
+        var body = await response.ReadGameContentAsAsync<TestBingoMissionReceiveResponseViewModel>();
+        body.UpdatedMissions.Should().Contain(new TestMissionViewModel { MasterMissionId = FirstCellMissionId, Progress = 1, Status = 3 });
+        body.UpdatedBingoMissionSheets.Should().Equal(
+            new TestBingoMissionSheetViewModel { MasterBingoMissionSheetId = FirstSheetId, BingoLineCount = 8 });
     }
 }

@@ -41,14 +41,20 @@ public class GarethApiClient(HttpClient httpClient) : IGarethApiClient
     public Task<AccountBalanceSummary> SetFreeCrystalsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/crystals", change, cancellationToken);
 
+    public Task<AccountBalanceSummary> SetSpellShardsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
+        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/spell-shards", change, cancellationToken);
+
+    public Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
+        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/login-days", change, cancellationToken);
+
     public Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/event-points/{masterPointId}", change, cancellationToken);
 
     public Task<AccountBalanceSummary> SetTraderPointsAsync(long userId, long masterLotteryPointItemId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/trader-points/{masterLotteryPointItemId}", change, cancellationToken);
 
-    public Task<AccountBalanceSummary> SetUpgradeItemAsync(long userId, long masterItemId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
-        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/upgrade-items/{masterItemId}", change, cancellationToken);
+    public Task<AccountBalanceSummary> SetInventoryItemAsync(long userId, long masterItemId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
+        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/inventory-items/{masterItemId}", change, cancellationToken);
 
     public async Task<IReadOnlyList<RequestLogEntry>> ListRequestsAsync(int count, CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<List<RequestLogEntry>>($"{AdminRoutes.Requests}?count={count}", cancellationToken) ?? [];
@@ -62,6 +68,22 @@ public class GarethApiClient(HttpClient httpClient) : IGarethApiClient
 
     public Task<GameCalendarStatus> OpenEventAsync(long masterQuestEpisodeId, CancellationToken cancellationToken = default) =>
         PutAsync(AdminRoutes.CalendarEvent, new EventOpening(masterQuestEpisodeId), cancellationToken);
+
+    public Task<GameCalendarStatus> OpenHarvestAsync(long masterLotteryShopId, CancellationToken cancellationToken = default) =>
+        PutAsync(AdminRoutes.CalendarHarvest, new HarvestOpening(masterLotteryShopId), cancellationToken);
+
+    public Task<GameCalendarStatus> ReplayFromLaunchAsync(CancellationToken cancellationToken = default) =>
+        PutAsync<object?>(AdminRoutes.CalendarReplay, null, cancellationToken);
+
+    public async Task<GiftOptions> ListGiftOptionsAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<GiftOptions>(AdminRoutes.Gifts, cancellationToken)
+            ?? throw new HttpRequestException("The API returned no gifts to choose from.");
+
+    public Task<GiftDelivery> SendGiftAsync(long userId, GiftSending gift, CancellationToken cancellationToken = default) =>
+        PostGiftAsync($"{AdminRoutes.Accounts}/{userId}/gifts", gift, cancellationToken);
+
+    public Task<GiftDelivery> SendGiftToEveryoneAsync(GiftSending gift, CancellationToken cancellationToken = default) =>
+        PostGiftAsync(AdminRoutes.Gifts, gift, cancellationToken);
 
     public async Task<IReadOnlyList<NoticeRecord>> ListNoticesAsync(CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<List<NoticeRecord>>(AdminRoutes.Notices, cancellationToken) ?? [];
@@ -111,6 +133,14 @@ public class GarethApiClient(HttpClient httpClient) : IGarethApiClient
         }
 
         response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<GiftDelivery> PostGiftAsync(string path, GiftSending gift, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync(path, gift, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GiftDelivery>(cancellationToken)
+            ?? throw new HttpRequestException("The API returned no gift delivery.");
     }
 
     private async Task<GameCalendarStatus> PutAsync<T>(string path, T body, CancellationToken cancellationToken)

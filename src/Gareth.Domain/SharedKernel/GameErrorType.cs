@@ -193,8 +193,8 @@ public enum GameErrorType
     [Description("The server does not have the game data for this. Data built by an older version of Gareth has to be updated.")]
     MasterDataMissing,
 
-    [Description("The player was changed by another request. Try again.")]
-    PlayerChangedConcurrently,
+    [Description("Another request changed this at the same moment. Try again.")]
+    ChangedConcurrently,
 
     [Description("An account balance must be a whole number from zero to 999,999,999.")]
     AccountBalanceInvalid,
@@ -231,6 +231,21 @@ public enum GameErrorType
 
     [Description("No whole number of weeks back opens this event today. It has not started yet, or it lasts less than a week and today's weekday is not in it.")]
     EventCannotOpen,
+
+    [Description("This harvest does not exist.")]
+    HarvestNotFound,
+
+    [Description("No whole number of weeks back opens this harvest today. It lasts less than a week, and today's weekday is not in it.")]
+    HarvestCannotOpen,
+
+    [Description("This is not something the server can send on the date the game shows.")]
+    GiftNotOffered,
+
+    [Description("This is not a number of them the server can send at once.")]
+    GiftCountInvalid,
+
+    [Description("This is not a reason the server can give for a gift.")]
+    GiftReasonInvalid,
 
     [Description("This player was already reported in this event.")]
     RankingReportRepeated,
@@ -346,11 +361,11 @@ public enum GameErrorType
     [Description("Event points must be a whole number from zero to 999,999,999.")]
     EventPointBalanceInvalid,
 
-    [Description("This upgrade item is not in the editable item catalog.")]
-    UpgradeItemNotFound,
+    [Description("This item is not one the dashboard can change.")]
+    InventoryItemNotFound,
 
-    [Description("The upgrade item balance must be a whole number within this item's stack limit.")]
-    UpgradeItemBalanceInvalid,
+    [Description("The item balance must be a whole number within this item's stack limit.")]
+    InventoryItemBalanceInvalid,
 
     [Description("The notice is invalid.")]
     NoticeInvalid,
@@ -363,4 +378,7 @@ public enum GameErrorType
 
     [Description("The server has no game file at this address.")]
     AssetNotFound,
+
+    [Description("Login days must be a whole number from zero to 9,999 and cannot be reduced.")]
+    LoginDaysInvalid,
 }

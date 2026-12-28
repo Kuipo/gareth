@@ -1,4 +1,4 @@
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 
 namespace Gareth.Domain.Missions;
@@ -51,6 +51,12 @@ public sealed class MissionLog(IEnumerable<MissionRecord> records, IEnumerable<B
         {
             Save(mission, record, record.Count + amount);
         }
+    }
+
+    internal void CountUnseen(MissionMasterInfo mission, long amount)
+    {
+        var record = StateOf(mission);
+        Store(mission, record, record.Count + amount);
     }
 
     internal void KeepBest(MissionMasterInfo mission, long value)
@@ -111,9 +117,14 @@ public sealed class MissionLog(IEnumerable<MissionRecord> records, IEnumerable<B
 
     private void Save(MissionMasterInfo mission, MissionRecord record, long count)
     {
-        var status = record.IsCleared || count >= mission.Goal ? MissionStatus.Clear : MissionStatus.Progress;
-        _records[mission.MasterMissionId] = record with { Count = count, Status = status };
+        Store(mission, record, count);
         Touch(mission.MasterMissionId);
+    }
+
+    private void Store(MissionMasterInfo mission, MissionRecord record, long count)
+    {
+        var status = record.IsCleared ? record.Status : count >= mission.Goal ? MissionStatus.Clear : MissionStatus.Progress;
+        _records[mission.MasterMissionId] = record with { Count = count, Status = status };
     }
 
     private void Touch(long masterMissionId)

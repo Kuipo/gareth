@@ -1,5 +1,5 @@
 using Gareth.Domain.Inventories;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 
 namespace Gareth.Domain.Players;
@@ -7,6 +7,8 @@ namespace Gareth.Domain.Players;
 public sealed partial class Player
 {
     public bool EditLucre(BalanceEdit edit) => _wallet.EditLucre(edit);
+
+    public bool EditSpellShards(BalanceEdit edit) => _wallet.EditSpellShards(edit);
 
     public bool EditFreeCrystals(BalanceEdit edit) => _wallet.EditGems(edit);
 
@@ -28,11 +30,11 @@ public sealed partial class Player
         return _wallet.EditEventPoint(masterPointId, edit);
     }
 
-    public bool EditUpgradeItem(long masterItemId, BalanceEdit edit, IMasterDataProvider masterDataProvider)
+    public bool EditInventoryItem(long masterItemId, BalanceEdit edit, IMasterDataProvider masterDataProvider)
     {
-        var upgradeItem = masterDataProvider.UpgradeItems.FirstOrDefault(item => item.MasterItemId == masterItemId)
-            ?? throw new GameException(GameErrorType.UpgradeItemNotFound);
+        var inventoryItem = masterDataProvider.InventoryItems.FirstOrDefault(item => item.MasterItemId == masterItemId)
+            ?? throw new GameException(GameErrorType.InventoryItemNotFound);
 
-        return _wallet.EditItem(masterItemId, edit, upgradeItem.MaxLimit, GameErrorType.UpgradeItemBalanceInvalid);
+        return _wallet.EditItem(masterItemId, edit, inventoryItem.MaxLimit, GameErrorType.InventoryItemBalanceInvalid);
     }
 }

@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
-using Gareth.Api.Coop;
+using Gareth.Api.Tests.TestModels.Coop;
+using Gareth.Api.Tests.TestModels.Protocol;
 using Gareth.Domain.Missions;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
+using Gareth.Domain.SharedKernel;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestCoopRooms;
@@ -15,6 +17,10 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
     private const long FirstMasterCharacterId = 600211101001;
     private const long SecondMasterCharacterId = 600212101001;
     private const long DuranLeaderMasterCharacterId = 600213101001;
+    private const long ClearRewardGroupId = 500;
+    private const long FirstClearRewardGroupId = 600;
+    private const long ClearRewardId = 5001;
+    private const long FirstClearRewardId = 6001;
 
     private readonly HttpClient _httpClient;
 
@@ -58,7 +64,7 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         _gameDatabaseProviderMock.SetUpCoopRooms(() => _rooms);
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Saved);
 
         _masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         _masterDataProviderMock.SetUpMissionList();
@@ -85,7 +91,7 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
 
         Then("I expect Riesz as host with the room's host character, and Duran with the leader of his co-op party, but not me");
         response.ShouldBeOk();
-        var body = await response.ReadGameContentAsAsync<QuestMultiFinishResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
         body.Code.Should().Be(0);
         body.Users.Should().BeEquivalentTo(
             [
@@ -102,7 +108,7 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         var response = await FinishAsync();
 
         Then("I expect my two multi party characters, grown by the chapter's experience");
-        var body = await response.ReadGameContentAsAsync<QuestMultiFinishResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
         body.PartyCharacters.Where(character => character.CharacterId.Length > 0).Select(character => (character.MasterCharacterId, character.Exp))
             .Should().Equal((FirstMasterCharacterId, 50), (SecondMasterCharacterId, 50));
         body.UserExp.Should().Be(100);
@@ -122,7 +128,8 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         var response = await FinishAsync();
 
         Then("I expect the mission counted once");
-        await response.ShouldReportCountedMissionAsync(1);
+        var reply = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
+        reply.Missions.ShouldReportCountedMission(1);
     }
 
     [Theory(DisplayName = "Quest multi finish should not count a co-op mission when ")]
@@ -138,8 +145,8 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         var response = await FinishAsync();
 
         Then("I expect the mission not counted");
-        var body = await response.ReadGameJsonAsync();
-        body.GetProperty("missions").EnumerateArray().Select(mission => mission.GetProperty("masterMissionId").GetInt64()).Should().NotContain(CountedMissionId);
+        var body = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
+        body.Missions.Select(mission => mission.MasterMissionId).Should().NotContain(CountedMissionId);
     }
 
     [Fact(DisplayName = "Quest multi finish should send no other players when the room is gone")]
@@ -152,7 +159,7 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         var response = await FinishAsync();
 
         Then("I expect the rewards and no other players");
-        var body = await response.ReadGameContentAsAsync<QuestMultiFinishResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
         response.ShouldBeOk();
         body.Users.Should().BeEmpty();
         body.Lucre.Should().Be(300);
@@ -168,7 +175,7 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         var response = await FinishAsync();
 
         Then("I expect no other players and no room looked up");
-        (await response.ReadGameContentAsAsync<QuestMultiFinishResponseViewModel>()).Users.Should().BeEmpty();
+        (await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>()).Users.Should().BeEmpty();
         _gameDatabaseProviderMock.Verify(a => a.GetCoopRoomAsync(It.IsAny<string>()), Times.Never());
     }
 
@@ -182,7 +189,7 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         var response = await FinishAsync();
 
         Then("I expect no other players and no player cards looked up");
-        (await response.ReadGameContentAsAsync<QuestMultiFinishResponseViewModel>()).Users.Should().BeEmpty();
+        (await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>()).Users.Should().BeEmpty();
         _gameDatabaseProviderMock.Verify(a => a.ListPlayerCardsAsync(It.IsAny<IReadOnlyCollection<long>>()), Times.Never());
     }
 
@@ -196,7 +203,67 @@ public class QuestMultiFinishSpecification : IClassFixture<WebApplicationFactory
         _gameDatabaseProviderMock.Verify(a => a.UpdatePlayerAsync(It.Is<PlayerDataModel>(player => player.QuestBattle == null)), Times.Once());
     }
 
+    [Theory(DisplayName = "Quest multi finish should pay the chapter's rewards when ")]
+    [InlineData("the quest is cleared for the first time", 0, true, 50)]
+    [InlineData("the quest was cleared before", 1, false, 0)]
+    public async Task Test9(string _, int earlierClears, bool isFirstClear, int expectedGems)
+    {
+        Given("a chapter that pays 50 gems on the first clear and 3 potions on every clear, and a player with 2 potions");
+        GivenChapterRewards();
+        _players[0] = _players[0] with
+        {
+            Items = [Balance(PotionId, 2)],
+            QuestChapters = [new QuestChapterDataModel { MasterQuestChapterId = ChapterId, PlayCount = earlierClears, ClearCount = earlierClears }],
+        };
+
+        When("I clear the room's quest");
+        var response = await FinishAsync();
+
+        Then("I expect the clear reward listed with my new total of 5 potions, and the first clear marked for the game to show");
+        var body = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
+        body.ClearRewardIds.Should().Equal(ClearRewardId);
+        body.IsFirstCleared.Should().Be(isFirstClear);
+        body.Reward.Items.Should().Equal(new TestItemViewModel { MasterItemId = PotionId, Quantity = 5 });
+
+        Then("I expect the gems and potions saved");
+        _gameDatabaseProviderMock.Verify(
+            a => a.UpdatePlayerAsync(It.Is<PlayerDataModel>(player =>
+                player.Gems == expectedGems && player.Items.Single().Quantity == 5)),
+            Times.Once());
+    }
+
+    [Fact(DisplayName = "Quest multi finish should pay no rewards when the battle was lost")]
+    public async Task Test10()
+    {
+        Given("a chapter that pays gems and potions, and a lost battle");
+        GivenChapterRewards();
+        _isCleared = false;
+
+        When("I finish the room's quest");
+        var response = await FinishAsync();
+
+        Then("I expect no rewards");
+        var body = await response.ReadGameContentAsAsync<TestQuestMultiFinishResponseViewModel>();
+        body.ClearRewardIds.Should().BeEmpty();
+        body.Reward.Items.Should().BeEmpty();
+    }
+
     #region Helpers
+
+    private void GivenChapterRewards()
+    {
+        _masterDataProviderMock
+            .Setup(a => a.GetQuestChapter(It.IsAny<long>()))
+            .Returns(new QuestChapterMasterInfo(ChapterId, 210038001, 10, 100, 50, 300, FirstClearRewardGroupId, ClearRewardGroupId, 0, 0)
+            {
+                CanMultiplay = true,
+                MultiPlayerCount = 3,
+            });
+        _masterDataProviderMock.Setup(a => a.QuestRewardsOf(FirstClearRewardGroupId))
+            .Returns([new QuestRewardMasterInfo(FirstClearRewardId, FirstClearRewardGroupId, RewardType.Gem, 0, 50)]);
+        _masterDataProviderMock.Setup(a => a.QuestRewardsOf(ClearRewardGroupId))
+            .Returns([new QuestRewardMasterInfo(ClearRewardId, ClearRewardGroupId, RewardType.Item, PotionId, 3)]);
+    }
 
     private Task<HttpResponseMessage> FinishAsync() => _httpClient.PostGameAsync(
         "/api/quest/multi/finish",

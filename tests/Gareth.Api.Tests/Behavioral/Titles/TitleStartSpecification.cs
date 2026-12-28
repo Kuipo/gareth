@@ -1,3 +1,5 @@
+using Gareth.Api.Tests.TestModels.Protocol;
+using Gareth.Api.Tests.TestModels.Titles;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -30,8 +32,6 @@ public class TitleStartSpecification : IClassFixture<WebApplicationFactoryFixtur
 
         _gameDatabaseProviderMock.MockPlayerStore(() => _player);
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -54,11 +54,30 @@ public class TitleStartSpecification : IClassFixture<WebApplicationFactoryFixtur
                 Comment = string.Empty,
                 Gender = 2,
                 UserRank = new TestUserRankViewModel { Exp = 0, Level = 1 },
-                Stamina = new TestStaminaViewModel { Quantity = 50, MaxQuantity = 50, LastUpdatedTime = 1797154200 },
-                EventStamina = new TestStaminaViewModel { Quantity = 50, MaxQuantity = 50, LastUpdatedTime = 1797154200 },
+                Stamina = new TestStaminaViewModel
+                {
+                    Quantity = 50,
+                    MaxQuantity = 50,
+                    LastUpdatedTime = 1797154200,
+                    RecoveryCountByGem = 0,
+                    RecoveryCountByItem = 0,
+                    LastStaminaRecoveredAt = 0,
+                },
+                EventStamina = new TestStaminaViewModel
+                {
+                    Quantity = 50,
+                    MaxQuantity = 50,
+                    LastUpdatedTime = 1797154200,
+                    RecoveryCountByGem = 0,
+                    RecoveryCountByItem = 0,
+                    LastStaminaRecoveredAt = 0,
+                },
                 PartyId = 1,
                 MultiPartyId = 1,
                 FavoriteMasterCharacterId = 0,
+                ExtendCharacterCount = 0,
+                ExtendMemoryGemCount = 0,
+                ExtendEquipmentCount = 0,
                 RegisteredAt = 1796112000,
             },
             IgnoreMasters = [],

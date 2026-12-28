@@ -1,5 +1,6 @@
+using Gareth.Api.Tests.TestModels.Friends;
 using Gareth.Domain.Missions;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestFriends;
@@ -39,7 +40,7 @@ public class FriendApplicationDenySpecification : IClassFixture<WebApplicationFa
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
             .Callback((PlayerDataModel saved) => _players[_players.FindIndex(player => player.Number == saved.Number)] = saved)
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Saved);
 
         _masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         _masterDataProviderMock.SetUpCountedMission(MissionTypes.FriendCount);
@@ -55,7 +56,7 @@ public class FriendApplicationDenySpecification : IClassFixture<WebApplicationFa
         var response = await AnswerAsync("deny", ReceivedId);
 
         Then("I expect it accepted and the application deleted");
-        await response.ShouldBeOkWithGameResponseAsync(new Gareth.Api.Friends.FriendAnswerResponseViewModel(0));
+        await response.ShouldBeOkWithGameResponseAsync(new TestFriendAnswerResponseViewModel { Code = 0 });
         _gameDatabaseProviderMock.Verify(a => a.DeleteFriendshipAsync(ReceivedId), Times.Once());
     }
 

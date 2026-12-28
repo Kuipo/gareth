@@ -6,9 +6,13 @@ public sealed record PlayerBalances(
     int Lucre,
     int FreeCrystals,
     IReadOnlyList<TraderPointBalance> TraderPoints,
-    IReadOnlyList<UpgradeItemBalance> UpgradeItems)
+    IReadOnlyList<InventoryItemBalance> InventoryItems)
 {
     public IReadOnlyList<EventPointBalance> EventPoints { get; init; } = [];
+
+    public int SpellShards { get; init; }
+
+    public int LoginDays { get; init; }
 
     public long PlayerVersion { get; init; }
 }

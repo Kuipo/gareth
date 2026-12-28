@@ -1,6 +1,7 @@
+using Gareth.Api.Tests.TestModels.Protocol;
 using Gareth.Domain.Missions;
 using Gareth.Domain.Players;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -20,6 +21,7 @@ public static class TestMissionMasterData
     public const long TitleMissionId = 8001011002;
     public const long FixedEquipmentMissionId = 8001011003;
     public const long CharacterMissionId = 8001011004;
+    public const long StampMissionId = 8001011005;
     public const long RefineMemoryGemMissionId = 8001010301;
     public const long LotteryMissionId = 8001010302;
     public const long TalkAtHomeMissionId = 8001010303;
@@ -35,8 +37,13 @@ public static class TestMissionMasterData
     public const long FirstCellMissionId = 8001050001;
     public const long SecondCellMissionId = 8001050011;
 
+    public const long TowerEpisodeId = 200000040001;
+    public const long OpenSeasonFloorId = 210040001110;
+    public const long NextSeasonFloorId = 210040001210;
+
     public const long PotionId = 1010001;
     public const long TitleId = 15001010002;
+    public const long StampGroupId = 63002000308;
     public const long FixedEquipmentId = 3014001101;
     public const long FixedMasterEquipmentId = 3001001101;
     public const long RewardCharacterId = 600270019007;
@@ -46,6 +53,7 @@ public static class TestMissionMasterData
     public const long TitleRewardGroupId = 420021000070;
     public const long FixedEquipmentRewardGroupId = 420021000211;
     public const long CharacterRewardGroupId = 420021000101;
+    public const long StampRewardGroupId = 420021000102;
     public const long LevelRewardGroupId = 420021001000;
 
     public static readonly IReadOnlyList<MissionMasterInfo> Missions =
@@ -60,6 +68,7 @@ public static class TestMissionMasterData
         Mission(TitleMissionId, MissionTypes.QuestClear, 1, rewardGroupId: TitleRewardGroupId),
         Mission(FixedEquipmentMissionId, MissionTypes.QuestClear, 1, rewardGroupId: FixedEquipmentRewardGroupId),
         Mission(CharacterMissionId, MissionTypes.QuestClear, 1, rewardGroupId: CharacterRewardGroupId),
+        Mission(StampMissionId, MissionTypes.QuestClear, 1, rewardGroupId: StampRewardGroupId),
         Mission(RefineMemoryGemMissionId, MissionTypes.RefineMemoryGem, 3),
         Mission(LotteryMissionId, MissionTypes.LotteryCount, 10),
         Mission(TalkAtHomeMissionId, MissionTypes.TalkAtHome, 3),
@@ -93,21 +102,67 @@ public static class TestMissionMasterData
         mock.Setup(a => a.EquipmentLevels).Returns([new(1, 0, false, 0, 0), new(12, 1100, false, 0, 0)]);
     }
 
-    public static void SetUpCountedMission(this Mock<IMasterDataProvider> mock, int missionType, string conditionA = "")
+    public static void SetUpCountedMission(this Mock<IMasterDataProvider> mock, int missionType, string conditionA = "", string conditionB = "")
     {
         mock.SetUpMissionList();
-        IReadOnlyList<MissionMasterInfo> missions = [.. Missions, Mission(CountedMissionId, missionType, 100, conditionA: conditionA)];
+        IReadOnlyList<MissionMasterInfo> missions =
+        [
+            .. Missions,
+            Mission(CountedMissionId, missionType, 100, conditionA: conditionA) with { ConditionValueB = conditionB },
+        ];
         mock.Setup(a => a.Missions).Returns(missions);
         mock.Setup(a => a.FindMission(It.IsAny<long>()))
             .Returns((long id) => missions.FirstOrDefault(mission => mission.MasterMissionId == id));
     }
 
-    public static async Task ShouldReportCountedMissionAsync(this HttpResponseMessage response, int progress)
+    public static void SetUpTowerCellOfNextSeason(this Mock<IMasterDataProvider> mock)
     {
-        var body = await response.ReadGameJsonAsync();
-        body.GetProperty("missions").EnumerateArray().Select(mission => mission.GetRawText()).Should().Contain(
-            $$"""{"masterMissionId":{{CountedMissionId}},"progress":{{progress}},"status":1}""");
+        mock.SetUpMissions();
+        var nextSeason = new ReleaseWindow(Defaults.UtcNow.UtcDateTime.AddDays(1), null, false);
+        IReadOnlyList<MissionMasterInfo> missions =
+        [
+            .. Missions.Where(mission => mission.MasterMissionId != FirstCellMissionId),
+            Mission(FirstCellMissionId, MissionTypes.QuestChapterClear, 1, category: MissionMasterInfo.BingoCategory, conditionA: $"{NextSeasonFloorId}")
+                with { Release = nextSeason },
+        ];
+        mock.Setup(a => a.Missions).Returns(missions);
+        mock.Setup(a => a.FindMission(It.IsAny<long>()))
+            .Returns((long id) => missions.FirstOrDefault(mission => mission.MasterMissionId == id));
+        IReadOnlyList<QuestChapterMasterInfo> floors = [Floor(OpenSeasonFloorId), Floor(NextSeasonFloorId) with { Release = nextSeason }];
+        mock.Setup(a => a.QuestChaptersOf(TowerEpisodeId)).Returns(floors);
+        mock.Setup(a => a.GetQuestChapter(It.IsAny<long>()))
+            .Returns((long id) => floors.Single(floor => floor.MasterQuestChapterId == id));
     }
+
+    public static void SetUpLoginCellSinceLaunch(this Mock<IMasterDataProvider> mock)
+    {
+        mock.SetUpMissions();
+        IReadOnlyList<MissionMasterInfo> missions =
+        [
+            .. Missions.Where(mission => mission.MasterMissionId != FirstCellMissionId),
+            Mission(FirstCellMissionId, MissionTypes.LoginCount, 14, category: MissionMasterInfo.BingoCategory),
+        ];
+        mock.Setup(a => a.Missions).Returns(missions);
+        mock.Setup(a => a.FindMission(It.IsAny<long>()))
+            .Returns((long id) => missions.FirstOrDefault(mission => mission.MasterMissionId == id));
+    }
+
+    public static void SetUpLoginCellOnSecondSheet(this Mock<IMasterDataProvider> mock)
+    {
+        mock.SetUpMissions();
+        IReadOnlyList<MissionMasterInfo> missions =
+        [
+            .. Missions.Where(mission => mission.MasterMissionId != SecondCellMissionId),
+            Mission(SecondCellMissionId, MissionTypes.LoginCount, 14, category: MissionMasterInfo.BingoCategory)
+                with { Release = new ReleaseWindow(Defaults.UtcNow.UtcDateTime.AddDays(-1), null, false) },
+        ];
+        mock.Setup(a => a.Missions).Returns(missions);
+        mock.Setup(a => a.FindMission(It.IsAny<long>()))
+            .Returns((long id) => missions.FirstOrDefault(mission => mission.MasterMissionId == id));
+    }
+
+    public static void ShouldReportCountedMission(this IReadOnlyList<TestMissionViewModel> missions, int progress) =>
+        missions.Should().Contain(new TestMissionViewModel { MasterMissionId = CountedMissionId, Progress = progress, Status = 1 });
 
     public static void SetUpMissionList(this Mock<IMasterDataProvider> mock)
     {
@@ -134,6 +189,7 @@ public static class TestMissionMasterData
         TitleRewardGroupId => [new(3, groupId, RewardType.Title, TitleId, 1)],
         FixedEquipmentRewardGroupId => [new(4, groupId, RewardType.FixedEquipment, FixedEquipmentId, 1)],
         CharacterRewardGroupId => [new(5, groupId, RewardType.Character, RewardCharacterId, 1)],
+        StampRewardGroupId => [new(8, groupId, RewardType.Stamp, StampGroupId, 1)],
         LevelRewardGroupId => [new(6, groupId, RewardType.Gem, 0, 100)],
         >= 420021100001 and <= 420021100008 => [new(7, groupId, RewardType.Item, PotionId, (int)(groupId - 420021100000) * 10)],
         _ => [],
@@ -148,6 +204,8 @@ public static class TestMissionMasterData
         string conditionA = "",
         long rewardGroupId = 0) =>
         new(id, category, type, triggerId, goal, conditionA, string.Empty, rewardGroupId, 1, ReleaseWindow.Always);
+
+    private static QuestChapterMasterInfo Floor(long id) => new(id, TowerEpisodeId, 0, 0, 0, 0, 0, 0, 0, 0) { ChapterNum = 10 };
 
     private static BingoSheetMasterInfo Sheet(long id, int index, long firstMissionId) =>
         new(

@@ -1,5 +1,7 @@
+using Gareth.Api.Tests.TestModels.Friends;
 using Gareth.Domain.Missions;
 using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestFriends;
@@ -31,7 +33,7 @@ public class FriendApplySpecification : IClassFixture<WebApplicationFactoryFixtu
             .ReturnsAsync(true);
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Saved);
 
         _masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         _masterDataProviderMock.SetUpCountedMission(MissionTypes.FriendCount);
@@ -50,7 +52,7 @@ public class FriendApplySpecification : IClassFixture<WebApplicationFactoryFixtu
 
         Then("I expect the application accepted");
         response.ShouldBeOk();
-        (await response.ReadGameJsonAsync()).GetProperty("code").GetInt32().Should().Be(0);
+        (await response.ReadGameContentAsAsync<TestFriendMissionsResponseViewModel>()).Code.Should().Be(0);
 
         Then("I expect a waiting application stored once for the pair of us");
         _gameDatabaseProviderMock.Verify(

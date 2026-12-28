@@ -1,4 +1,6 @@
 using Gareth.Api.ErrorHandling;
+using Gareth.Api.Tests.TestModels.Equipments;
+using Gareth.Api.Tests.TestModels.ErrorHandling;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestEquipmentMasterData;
@@ -12,7 +14,7 @@ public class PlayerTurnSpecification : IClassFixture<WebApplicationFactoryFixtur
     private readonly HttpClient _httpClient;
 
     private readonly Mock<IGameDatabaseProvider> _gameDatabaseProviderMock;
-    private readonly Mock<Domain.Providers.IMasterDataProvider> _masterDataProviderMock;
+    private readonly Mock<Domain.Providers.MasterData.IMasterDataProvider> _masterDataProviderMock;
 
     private readonly TaskCompletionSource _firstLoadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _firstLoadReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -54,18 +56,16 @@ public class PlayerTurnSpecification : IClassFixture<WebApplicationFactoryFixtur
             {
                 if (player.Version != _player.Version)
                 {
-                    return PlayerSave.Conflict;
+                    return DocumentSave.Conflict;
                 }
 
                 _player = player with { Version = player.Version + 1 };
 
-                return PlayerSave.Saved;
+                return DocumentSave.Saved;
             });
 
-        _masterDataProviderMock = webApplicationFactory.Mock<Domain.Providers.IMasterDataProvider>();
+        _masterDataProviderMock = webApplicationFactory.Mock<Domain.Providers.MasterData.IMasterDataProvider>();
         _masterDataProviderMock.SetUpEquipmentLevels();
-
-
 
         _httpClient = webApplicationFactory.CreateClient();
     }
@@ -95,7 +95,7 @@ public class PlayerTurnSpecification : IClassFixture<WebApplicationFactoryFixtur
     {
         Given("a request that failed");
         (await (await _httpClient.PostGameAsync("/api/equipment/sets", new TestEquipmentSetsRequestViewModel { Hdr = Defaults.Hdr }, Defaults.PlayerId))
-            .ReadGameContentAsAsync<ClientErrorResponseViewModel>()).Code.Should().Be(ClientErrorCodes.Common);
+            .ReadGameContentAsAsync<TestClientErrorResponseViewModel>()).Code.Should().Be(ClientErrorCodes.Common);
 
         When("I send the next one");
         var response = await SellAsync("e00000001");

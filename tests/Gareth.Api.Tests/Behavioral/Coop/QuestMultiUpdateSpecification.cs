@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Gareth.Api.Coop;
+using Gareth.Api.Tests.TestModels.Coop;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestCoopRooms;
@@ -34,10 +34,10 @@ public class QuestMultiUpdateSpecification : IClassFixture<WebApplicationFactory
         var response = await UpdateAsync();
 
         Then("I expect the room returned as stored");
-        var room = (await response.ReadGameContentAsAsync<QuestMultiRoomResponseViewModel>()).Room;
+        var room = (await response.ReadGameContentAsAsync<TestQuestMultiRoomResponseViewModel>()).Room;
         response.ShouldBeOk();
         room.Message.Should().Be("Two more please");
-        room.GuestUsers.Should().Equal(new QuestMultiRoomGuestUserStructViewModel(1_000_002, 1));
+        room.GuestUsers.Should().Equal(new TestQuestMultiRoomGuestUserViewModel { UserId = 1_000_002, Number = 1 });
 
         Then("I expect the room stored with the sent settings, guests, kicks and host card, and checked in now");
         _rooms.Should().ContainSingle().Which.Should().BeEquivalentTo(Room(checkedInAt: Defaults.UtcNowUnixSeconds) with
@@ -60,6 +60,7 @@ public class QuestMultiUpdateSpecification : IClassFixture<WebApplicationFactory
             },
             Guests = [Guest(2, 1)],
             Kicked = [3],
+            Version = 1,
         });
     }
 
@@ -87,7 +88,7 @@ public class QuestMultiUpdateSpecification : IClassFixture<WebApplicationFactory
         var response = await UpdateAsync();
 
         Then("I expect the room closed");
-        (await response.ReadGameContentAsAsync<QuestMultiRoomResponseViewModel>()).Room.Status.Should().Be(3);
+        (await response.ReadGameContentAsAsync<TestQuestMultiRoomResponseViewModel>()).Room.Status.Should().Be(3);
         _rooms[0].Status.Should().Be(3);
     }
 
@@ -101,8 +102,8 @@ public class QuestMultiUpdateSpecification : IClassFixture<WebApplicationFactory
         var response = await UpdateAsync();
 
         Then("I expect the closed room back and nothing stored");
-        (await response.ReadGameContentAsAsync<QuestMultiRoomResponseViewModel>()).Room.Status.Should().Be(3);
-        _gameDatabaseProviderMock.Verify(a => a.ReplaceCoopRoomAsync(It.IsAny<CoopRoomDataModel>()), Times.Never());
+        (await response.ReadGameContentAsAsync<TestQuestMultiRoomResponseViewModel>()).Room.Status.Should().Be(3);
+        _gameDatabaseProviderMock.Verify(a => a.SaveCoopRoomAsync(It.IsAny<CoopRoomDataModel>()), Times.Never());
     }
 
     [Fact(DisplayName = "Quest multi update should keep the room's status when the sent status is not one the game uses")]
@@ -146,7 +147,7 @@ public class QuestMultiUpdateSpecification : IClassFixture<WebApplicationFactory
         Then("I expect the game's update code and nothing stored");
         await response.ShouldBeTheFollowingServiceExceptionBadRequestAsync(
             "CoopRoomNotHost", "Only the host can change a co-op room.", $"Player 1 is not the host of co-op room {RoomNumber}.");
-        _gameDatabaseProviderMock.Verify(a => a.ReplaceCoopRoomAsync(It.IsAny<CoopRoomDataModel>()), Times.Never());
+        _gameDatabaseProviderMock.Verify(a => a.SaveCoopRoomAsync(It.IsAny<CoopRoomDataModel>()), Times.Never());
     }
 
     [Theory(DisplayName = "Quest multi update should refuse as gone a room id that is ")]

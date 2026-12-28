@@ -1,4 +1,5 @@
 using System.Net;
+using Gareth.Api.Tests.TestModels.Admin;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Signing;
 using Microsoft.AspNetCore.Http;
@@ -46,6 +47,7 @@ public class AdminStatusSpecification : IClassFixture<WebApplicationFactoryFixtu
         status.Should().BeEquivalentTo(
             new TestServerStatus
             {
+                Version = string.Empty,
                 AccountCount = 3,
                 SigningKeyFingerprint = "9f86d081884c7d65",
                 ServerHash = "gareth",
@@ -139,7 +141,6 @@ public class AdminStatusSpecification : IClassFixture<WebApplicationFactoryFixtu
 
         return _httpClient.SendAsync(request);
     }
-
 
     private static (BehavioralTestContext<Program> Server, Mock<IGameDatabaseProvider> DatabaseMock) ServerWithAdminPort()
     {

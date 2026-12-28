@@ -1,7 +1,7 @@
 using Gareth.Application.Players;
 using Gareth.Domain.Inventories;
 using Gareth.Domain.Players;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 
 namespace Gareth.Application.Inventories;
@@ -21,14 +21,20 @@ internal class PlayerBalanceService(
     public Task<PlayerBalances> SetFreeCrystalsAsync(long userId, BalanceEdit edit) =>
         EditAsync(userId, player => player.EditFreeCrystals(edit));
 
+    public Task<PlayerBalances> SetSpellShardsAsync(long userId, BalanceEdit edit) =>
+        EditAsync(userId, player => player.EditSpellShards(edit));
+
+    public Task<PlayerBalances> SetLoginDaysAsync(long userId, BalanceEdit edit) =>
+        EditAsync(userId, player => player.EditLoginDays(edit, masterDataProvider));
+
     public Task<PlayerBalances> SetTraderPointsAsync(long userId, long masterLotteryPointItemId, BalanceEdit edit) =>
         EditAsync(userId, player => player.EditTraderPoints(masterLotteryPointItemId, edit, masterDataProvider));
 
     public Task<PlayerBalances> SetEventPointsAsync(long userId, long masterPointId, BalanceEdit edit) =>
         EditAsync(userId, player => player.EditEventPoints(masterPointId, edit, masterDataProvider));
 
-    public Task<PlayerBalances> SetUpgradeItemAsync(long userId, long masterItemId, BalanceEdit edit) =>
-        EditAsync(userId, player => player.EditUpgradeItem(masterItemId, edit, masterDataProvider));
+    public Task<PlayerBalances> SetInventoryItemAsync(long userId, long masterItemId, BalanceEdit edit) =>
+        EditAsync(userId, player => player.EditInventoryItem(masterItemId, edit, masterDataProvider));
 
     private static UserId IdOf(long userId) => UserId.From(userId) ?? throw NotFound(userId);
 
@@ -67,13 +73,15 @@ internal class PlayerBalanceService(
                     item.IsEarnedAt(now, player.Region))),
             ],
             [
-                .. masterDataProvider.UpgradeItems.Select(item => new UpgradeItemBalance(
+                .. masterDataProvider.InventoryItems.Select(item => new InventoryItemBalance(
                     item.MasterItemId,
                     player.Items.Of(item.MasterItemId).Quantity,
                     player.Items.LimitOf(item.MaxLimit),
                     item.Release.IsOpenAt(now, player.Region))),
             ])
         {
+            SpellShards = player.Points.Of(Balances.SpellShardPointId).Quantity,
+            LoginDays = player.LoginDays(masterDataProvider),
             EventPoints =
             [
                 .. masterDataProvider.EventPoints.Select(point => new EventPointBalance(

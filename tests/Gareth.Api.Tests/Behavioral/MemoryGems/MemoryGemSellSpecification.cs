@@ -1,9 +1,9 @@
-using Gareth.Api.MemoryGems;
-using Gareth.Api.Protocol.ViewModels;
+using Gareth.Api.Tests.TestModels.MemoryGems;
+using Gareth.Api.Tests.TestModels.Protocol;
 using Gareth.Domain.Characters;
-using Gareth.Domain.Providers;
-using Gareth.Infrastructure.Providers.Database.DataModels;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
+using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestMemoryGemMasterData;
 
 namespace Gareth.Api.Tests.Behavioral.MemoryGems;
@@ -48,8 +48,6 @@ public class MemoryGemSellSpecification : IClassFixture<WebApplicationFactoryFix
             .Setup(a => a.GetCharacter(It.IsAny<long>()))
             .Returns((long masterCharacterId) => new CharacterMasterInfo(masterCharacterId, 3, 0));
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -60,8 +58,8 @@ public class MemoryGemSellSpecification : IClassFixture<WebApplicationFactoryFix
         var response = await SellAsync();
 
         Then("I expect 900 and 1,000 lucre added to the 1,000 held, and only the third gem left");
-        var body = await response.ReadGameContentAsAsync<MemoryGemSellResponseViewModel>();
-        body.Reward.Points.Should().Equal(new PointStructViewModel(LucreId, 2_900));
+        var body = await response.ReadGameContentAsAsync<TestMemoryGemSellResponseViewModel>();
+        body.Reward.Points.Should().Equal(new TestPointViewModel { MasterPointId = LucreId, Quantity = 2_900 });
         _player.MemoryGems.Should().ContainSingle().Which.MemoryGemId.Should().Be("m00000003");
     }
 

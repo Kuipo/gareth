@@ -1,5 +1,6 @@
+using Gareth.Api.Tests.TestModels.Friends;
 using Gareth.Domain.Missions;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestFriends;
@@ -37,7 +38,7 @@ public class FriendDeleteSpecification : IClassFixture<WebApplicationFactoryFixt
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
             .Callback((PlayerDataModel saved) => _players[_players.FindIndex(player => player.Number == saved.Number)] = saved)
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Saved);
 
         _masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         _masterDataProviderMock.SetUpCountedMission(MissionTypes.FriendCount);
@@ -58,7 +59,8 @@ public class FriendDeleteSpecification : IClassFixture<WebApplicationFactoryFixt
 
         Then("I expect the friendship deleted and the mission back at zero");
         _gameDatabaseProviderMock.Verify(a => a.DeleteFriendshipAsync(FriendshipId), Times.Once());
-        await response.ShouldReportCountedMissionAsync(0);
+        var reply = await response.ReadGameContentAsAsync<TestFriendMissionsResponseViewModel>();
+        reply.Missions.ShouldReportCountedMission(0);
     }
 
     [Theory(DisplayName = "Friend delete should refuse with the game's player not found code when the target is not a friend, such as ")]

@@ -1,7 +1,11 @@
 using System.Globalization;
 using System.Net.Http.Json;
-using Gareth.Domain.Providers;
+using Gareth.Api.Tests.TestModels.Abysses;
+using Gareth.Api.Tests.TestModels.Admin;
+using Gareth.Api.Tests.TestModels.Titles;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
+using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using Gareth.Shared;
 
@@ -17,14 +21,17 @@ public sealed class GameDateSpecification : IDisposable
     private static readonly string GameDate = Defaults.UtcNow.AddDays(-7 * ShiftWeeks).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private readonly BehavioralTestContext<Program> _context = new(WebApplicationFactoryFixture.CommandLineArguments());
+    private readonly Mock<IGameDatabaseProvider> _databaseMock;
     private readonly HttpClient _httpClient;
 
     private PlayerDataModel _player = new() { Number = Defaults.AccountNumber, RegisteredAt = Defaults.RegisteredAtUnixSeconds };
 
     public GameDateSpecification()
     {
-        _context.MockSignedRequests().Database.Setup(a => a.GetPlayerByNumberAsync(It.IsAny<long>())).ReturnsAsync(() => _player);
+        _databaseMock = _context.MockSignedRequests().Database;
+        _databaseMock.Setup(a => a.GetPlayerByNumberAsync(It.IsAny<long>())).ReturnsAsync(() => _player);
 
+        _context.Mock<IMasterDataProvider>().Setup(a => a.EventSchedule()).Returns([]);
         _context.Mock<IMasterDataProvider>()
             .Setup(a => a.FindAbyss(AbyssId))
             .Returns(new AbyssMasterInfo(AbyssId, 200000041010, 100, 10, 2, 5, 2, ReleaseWindow.Always));
@@ -46,10 +53,10 @@ public sealed class GameDateSpecification : IDisposable
         Then("I expect the server clock and the run's times shown at the old date's time, and an unset time left at zero");
         response.ShouldBeOk();
         response.Headers.GetValues("x-server-timestamp").Should().Equal(ShownNow);
-        var json = await response.ReadGameJsonAsync();
-        json.GetProperty("abyss").GetProperty("abyssStartedAt").GetInt64().ToString(CultureInfo.InvariantCulture).Should().Be(ShownNow);
-        json.GetProperty("abyssTicket").GetProperty("lastChallengedAt").GetInt64().ToString(CultureInfo.InvariantCulture).Should().Be(ShownNow);
-        json.GetProperty("abyssTicket").GetProperty("lastRecoveredAt").GetInt64().Should().Be(0);
+        var body = await response.ReadGameContentAsAsync<TestAbyssStartResponseViewModel>();
+        body.Abyss.AbyssStartedAt.ToString(CultureInfo.InvariantCulture).Should().Be(ShownNow);
+        body.AbyssTicket.LastChallengedAt.ToString(CultureInfo.InvariantCulture).Should().Be(ShownNow);
+        body.AbyssTicket.LastRecoveredAt.Should().Be(0);
     }
 
     [Fact(DisplayName = "A server whose game date changed should send a player still on the date before back to the title screen")]
@@ -83,7 +90,7 @@ public sealed class GameDateSpecification : IDisposable
         Then("I expect the retreat taken, and answered on the date it began");
         response.ShouldBeOk();
         response.Headers.GetValues("x-server-timestamp").Should().Equal(RealNow);
-        (await response.ReadGameJsonAsync()).GetProperty("code").GetInt32().Should().Be(0);
+        (await response.ReadGameContentAsAsync<TestAbyssGiveupResponseViewModel>()).Code.Should().Be(0);
     }
 
     [Fact(DisplayName = "A server whose game date changed should sign a player in on the new date, whatever date they come from")]
@@ -117,9 +124,34 @@ public sealed class GameDateSpecification : IDisposable
             "RequestExpired", "The request is too old, or its clock is wrong. Go back to the title screen to set the game's clock again.");
     }
 
-    private async Task ChangeGameDateAsync()
+    [Fact(DisplayName = "A server whose replay reached the end should start it again at launch and send the player to the title screen")]
+    public async Task Test6()
     {
-        using var request = new HttpRequestMessage(HttpMethod.Put, "/admin/calendar") { Content = JsonContent.Create(new GameDateChange(GameDate)) };
+        Given("a replay in its last week, which then ran out by eight days passing");
+        using var replay = new HttpRequestMessage(HttpMethod.Put, "/admin/calendar/replay");
+        replay.Headers.Add(AdminHeaders.ApiKey, Defaults.AdminKey);
+        (await _httpClient.SendAsync(replay, TestContext.Current.CancellationToken)).ShouldBeOk();
+        await ChangeGameDateAsync("2023-05-14");
+        var later = Defaults.UtcNow.AddDays(8);
+        _context.Mock<TimeProvider>().Setup(a => a.GetUtcNow()).Returns(later);
+        var shownThen = later.AddDays(-7 * 187).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+        When("I enter the abyss with a request signed on the old round's date");
+        var response = await SendAsync("/api/abyss/start", shownThen);
+
+        Then("I expect the game sent to the title screen, and the replay kept at its first week again");
+        await response.ShouldBeTheFollowingServiceExceptionBadRequestAsync(
+            "GameDateChanged", "The game's date has changed. Go back to the title screen to take the new date.");
+        _databaseMock.Verify(
+            a => a.SaveCalendarAsync(It.Is<CalendarDataModel>(saved => saved.ShiftWeeks == 242 && saved.IsReplaying && saved.EarlierShiftWeeks[0] == 187)), Times.Once());
+    }
+
+    private async Task ChangeGameDateAsync(string? gameDate = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/admin/calendar") { Content = JsonContent.Create(new TestGameDateChange
+        {
+            GameDate = gameDate ?? GameDate,
+        }) };
         request.Headers.Add(AdminHeaders.ApiKey, Defaults.AdminKey);
         using var response = await _httpClient.SendAsync(request, TestContext.Current.CancellationToken);
         response.ShouldBeOk();

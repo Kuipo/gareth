@@ -1,3 +1,4 @@
+using Gareth.Api.Tests.TestModels.Ggl;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -39,7 +40,7 @@ public class GglPaymentBalanceSpecification : IClassFixture<WebApplicationFactor
         var response = await GetBalanceAsync();
 
         Then("I expect the response to be ok with the player's gems, none of them paid for");
-        await response.ShouldBeOkWithResponseAsync(new TestGglBalanceResponseViewModel
+        await response.ShouldBeOkWithResponseAsync(new TestGglEntryResponseViewModel<TestBalanceEntryViewModel>
         {
             Result = "OK",
             Code = 0,
@@ -61,7 +62,7 @@ public class GglPaymentBalanceSpecification : IClassFixture<WebApplicationFactor
         var response = await GetBalanceAsync();
 
         Then("I expect a zero balance");
-        await response.ShouldBeOkWithResponseAsync(new TestGglBalanceResponseViewModel
+        await response.ShouldBeOkWithResponseAsync(new TestGglEntryResponseViewModel<TestBalanceEntryViewModel>
         {
             Result = "OK",
             Code = 0,

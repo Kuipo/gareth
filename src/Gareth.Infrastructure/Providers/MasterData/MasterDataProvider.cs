@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
 using Gareth.Shared.MasterData;
 
@@ -66,6 +66,12 @@ internal sealed partial class MasterDataProvider(MasterDataOptions options, Game
     private static Dictionary<long, int> ReadItemColumn(Stream stream, string idColumn, string column) =>
         JsonSerializer.Deserialize<List<JsonElement>>(stream, SerializationOptions)!
             .ToDictionary(row => row.GetProperty(idColumn).GetInt64(), row => row.GetProperty(column).GetInt32());
+
+    private static Dictionary<long, string?> ReadReleaseLabels(Stream stream, string idColumn) =>
+        JsonSerializer.Deserialize<List<JsonElement>>(stream, SerializationOptions)!
+            .ToDictionary(
+                row => row.GetProperty(idColumn).GetInt64(),
+                row => row.TryGetProperty("ReleaseLabel", out var release) ? release.GetString() : null);
 
     private static Dictionary<string, long> ReadDefineValues(Stream stream) =>
         JsonSerializer.Deserialize<List<DefineValueRow>>(stream, SerializationOptions)!

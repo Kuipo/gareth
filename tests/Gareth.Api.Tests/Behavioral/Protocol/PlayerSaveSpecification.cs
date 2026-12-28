@@ -1,4 +1,5 @@
-using Gareth.Api.Quests;
+using Gareth.Api.Tests.TestModels.Quests;
+using Gareth.Api.Tests.TestModels.Users;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -27,8 +28,6 @@ public class PlayerSaveSpecification : IClassFixture<WebApplicationFactoryFixtur
             .Setup(a => a.GetPlayerByNumberAsync(It.IsAny<long>()))
             .ReturnsAsync(() => _player);
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -42,7 +41,7 @@ public class PlayerSaveSpecification : IClassFixture<WebApplicationFactoryFixtur
         var response = await CancelQuestAsync();
 
         Then("I expect the save to name version 7");
-        await response.ShouldBeOkWithGameResponseAsync(new QuestCancelResponseViewModel(0));
+        await response.ShouldBeOkWithGameResponseAsync(new TestQuestCancelResponseViewModel { Code = 0 });
         _gameDatabaseProviderMock.Verify(a => a.UpdatePlayerAsync(It.Is<PlayerDataModel>(player => player.Version == 7)), Times.Once());
     }
 
@@ -52,14 +51,14 @@ public class PlayerSaveSpecification : IClassFixture<WebApplicationFactoryFixtur
         Given("a save that clashes once, then goes through");
         _gameDatabaseProviderMock
             .SetupSequence(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
-            .ReturnsAsync(PlayerSave.Conflict)
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Conflict)
+            .ReturnsAsync(DocumentSave.Saved);
 
         When("I cancel the quest");
         var response = await CancelQuestAsync();
 
         Then("I expect the request answered, after loading and saving the player twice");
-        await response.ShouldBeOkWithGameResponseAsync(new QuestCancelResponseViewModel(0));
+        await response.ShouldBeOkWithGameResponseAsync(new TestQuestCancelResponseViewModel { Code = 0 });
         _gameDatabaseProviderMock.Verify(a => a.GetPlayerByNumberAsync(Defaults.AccountNumber), Times.Exactly(2));
         _gameDatabaseProviderMock.Verify(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()), Times.Exactly(2));
     }
@@ -70,15 +69,15 @@ public class PlayerSaveSpecification : IClassFixture<WebApplicationFactoryFixtur
         Given("a save that always clashes");
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
-            .ReturnsAsync(PlayerSave.Conflict);
+            .ReturnsAsync(DocumentSave.Conflict);
 
         When("I cancel the quest");
         var response = await CancelQuestAsync();
 
         Then("I expect the response to be the following error, after three tries");
         await response.ShouldBeTheFollowingServiceExceptionBadRequestAsync(
-            "PlayerChangedConcurrently",
-            "The player was changed by another request. Try again.",
+            "ChangedConcurrently",
+            "Another request changed this at the same moment. Try again.",
             "Player 1 was saved by another request 3 times in a row.");
         _gameDatabaseProviderMock.Verify(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()), Times.Exactly(3));
     }

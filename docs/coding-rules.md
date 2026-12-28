@@ -34,6 +34,11 @@ unused `using` (IDE0005).
 | [BSP0024](#bsp0024) | A stored type is loaded and saved by one class |
 | [BSP0025](#bsp0025) | A project references only the projects it's allowed to |
 | [BSP0026](#bsp0026) | A player is saved only by `PlayerChanges` |
+| [BSP0027](#bsp0027) | Dashboard tests use a page the way a person does |
+| [BSP0028](#bsp0028) | HTML is written in Razor files |
+| [BSP0029](#bsp0029) | Only the notice page shows raw HTML |
+| [BSP0030](#bsp0030) | A save never overwrites someone else's |
+| [BSP0031](#bsp0031) | Tests read answers into their own models |
 
 If a rule is wrong for some code, change the rule, with its tests.
 
@@ -185,6 +190,68 @@ await playerChanges.ApplyAsync(userId, player => player.EditLucre(edit));
 
 A service can still use `IPlayerRepository` to read players.
 
+### BSP0028
+
+**HTML is written in Razor files.** C# strings don't hold HTML tags, and C# doesn't send `text/html` itself. A Razor file
+makes the text you put in it safe, and the build tells you when a tag isn't closed. An endpoint returns one with
+`RazorComponentResult`, like `NoticePageResult` does for the game's notice board.
+
+```csharp
+// No: forget HtmlEncode once, and a title can break the page
+html.Append("<h1>").Append(WebUtility.HtmlEncode(notice.Title)).Append("</h1>");
+```
+
+```razor
+<h1>@notice.Title</h1>
+```
+
+Tests may hold HTML, because they check it.
+
+### BSP0029
+
+**Only the notice page shows raw HTML.** `MarkupString` switches off Razor's protection, so a script in the text would run.
+Write the tags in the Razor file, and put only text in them.
+
+```razor
+@* No *@
+@((MarkupString)$"<strong>{account.Name}</strong>")
+
+@* Yes *@
+<strong>@account.Name</strong>
+```
+
+`NoticePage.razor` is the one exception, because operators write notices as HTML. Even there it only takes the value of a
+`CleanHtml`, and the only way to get one of those is to clean the HTML.
+
+### BSP0030
+
+**A save never overwrites someone else's.** Two requests can load the same co-op room, add a guest each, and save it. Without
+a check, the second save wipes out the first guest. So a document that's loaded, changed and saved has a version
+(`IVersionedDataModel`), and `VersionedSaves` writes it only if nobody saved it in the meantime.
+
+```csharp
+// No: whoever saves last wins
+rooms.ReplaceOneAsync(stored => stored.Id == room.Id, room);
+
+// Yes: answers Conflict when someone else saved first
+rooms.SaveAsync(room);
+```
+
+Look at the answer too. `await repository.TrySaveAsync(room);` on its own doesn't build. When it wasn't saved, load again and
+make the change again, which `SaveTries` does for you:
+
+```csharp
+await SaveTries.RepeatAsync($"Co-op room {number}", async () =>
+{
+    var room = await roomRepository.FindByNumberAsync(number) ?? throw NotFound(number);
+    var joined = room.Admit(player, hasCleared, now);
+
+    return (joined, await roomRepository.TrySaveAsync(joined));
+});
+```
+
+If you don't load the document first, update only the fields you set, with `Builders`. That's how a notice is saved.
+
 ## Tests
 
 [Testing](design/testing.md) explains how the tests are set up.
@@ -274,3 +341,51 @@ _context.Mock<IFriendService>();
 // Yes: everything except the database runs
 _context.Mock<IGameDatabaseProvider>();
 ```
+
+### BSP0027
+
+**Dashboard tests use a page the way a person does.** They read a heading, fill in a labelled field, press a named button
+or look at a table row, and never use a CSS class, an id or a tag. A test that does breaks when a page is restyled, and still
+passes when a label is missing.
+
+```csharp
+// No
+cut.Find("#notice-title").Input("Maintenance");
+cut.Find("form.notice-form").Submit();
+cut.Find("tbody tr .badge").TextContent.Should().Be("Live");
+
+// Yes
+var screen = this.Show<Notices>();
+screen.Type("Title", "Maintenance");
+screen.Press("Add notice");
+screen.Row("Maintenance").Text.Should().Contain("Live");
+```
+
+`Screen`, in `tests/Gareth.Tests/Screens/`, is the only code that touches a page's HTML. If it can't find something, give
+that thing a label or a name on the page: someone using a screen reader can't find it either. If `Screen` can't do
+something a person can, add it there.
+
+### BSP0031
+
+**Tests read the server's answers into their own models.** Each answer has a model in
+`tests/Gareth.Api.Tests/TestModels/`, named after the server's: `TestPartyGetsResponseViewModel` for
+`PartyGetsResponseViewModel`. A test that reads an answer with the server's own view model checks the server against
+itself: rename a field and both sides change, so the test passes and the game breaks.
+
+```csharp
+// No: a renamed field is renamed here too
+var body = await response.ReadGameContentAsAsync<PartyGetsResponseViewModel>();
+
+// No: only checks the one field
+body.GetProperty("parties").GetArrayLength().Should().Be(1);
+
+// Yes: fails when a field is missing, renamed, added or unexpectedly null
+var body = await response.ReadGameContentAsAsync<TestPartyGetsResponseViewModel>();
+body.Parties.Should().ContainSingle();
+```
+
+A test model is a record whose fields are all `required`. It uses only plain types and other test models: an enum is a
+`string` and a time is a `long`, as they are in the JSON. The dashboard's contracts in `Gareth.Shared` are the server's
+too, so tests of the API don't use them either.
+
+A unit test of a view model can use the one it's named after: `RewardStructViewModelTests` uses `RewardStructViewModel`.

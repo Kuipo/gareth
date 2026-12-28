@@ -1,7 +1,7 @@
-using Gareth.Api.Equipments;
+using Gareth.Api.Tests.TestModels.Equipments;
 using Gareth.Domain.Characters;
-using Gareth.Infrastructure.Providers.Database.DataModels;
 using Gareth.Infrastructure.Providers.Database;
+using Gareth.Infrastructure.Providers.Database.DataModels;
 
 namespace Gareth.Api.Tests.Behavioral.Equipments;
 
@@ -37,8 +37,6 @@ public class EquipmentSetsSpecification : IClassFixture<WebApplicationFactoryFix
         _gameDatabaseProviderMock = mocks.Database;
         _gameDatabaseProviderMock.MockPlayerStore(() => _player);
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -57,7 +55,7 @@ public class EquipmentSetsSpecification : IClassFixture<WebApplicationFactoryFix
 
         Then("I expect the piece with the lock, still worn");
         response.ShouldBeOk();
-        var body = await response.ReadGameContentAsAsync<EquipmentSetsResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestEquipmentSetsResponseViewModel>();
         body.Equipment.Should().BeEquivalentTo(
             new { EquipmentId = "e00000002", IsLocked = expected, CharacterId = StarterRoster.AvatarCharacterId });
 

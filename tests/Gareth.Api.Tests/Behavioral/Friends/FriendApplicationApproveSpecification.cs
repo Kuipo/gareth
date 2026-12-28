@@ -1,5 +1,6 @@
+using Gareth.Api.Tests.TestModels.Friends;
 using Gareth.Domain.Missions;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestFriends;
@@ -39,7 +40,7 @@ public class FriendApplicationApproveSpecification : IClassFixture<WebApplicatio
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
             .Callback((PlayerDataModel saved) => _players[_players.FindIndex(player => player.Number == saved.Number)] = saved)
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Saved);
 
         _masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         _masterDataProviderMock.SetUpCountedMission(MissionTypes.FriendCount);
@@ -58,7 +59,8 @@ public class FriendApplicationApproveSpecification : IClassFixture<WebApplicatio
         _gameDatabaseProviderMock.Verify(a => a.ApproveFriendshipAsync(ReceivedId, Defaults.UtcNowUnixSeconds), Times.Once());
 
         Then("I expect the friend mission at two friends, Riesz and Duran, reported and saved");
-        await response.ShouldReportCountedMissionAsync(2);
+        var reply = await response.ReadGameContentAsAsync<TestFriendMissionsResponseViewModel>();
+        reply.Missions.ShouldReportCountedMission(2);
         Me().Missions.Should().ContainEquivalentOf(Record(CountedMissionId, 2, MissionStatus.Progress));
     }
 

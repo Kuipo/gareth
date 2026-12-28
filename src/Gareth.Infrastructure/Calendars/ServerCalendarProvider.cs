@@ -7,7 +7,7 @@ using Gareth.Infrastructure.Providers.MasterData;
 
 namespace Gareth.Infrastructure.Calendars;
 
-internal sealed class ServerCalendarProvider(IGameDatabaseProvider database, MasterDataCache masterData) : IServerCalendarProvider
+internal sealed class ServerCalendarProvider(IGameDatabaseProvider database, MasterDataCache masterData, TimeProvider timeProvider) : IServerCalendarProvider
 {
     private ServerCalendar _calendar = ServerCalendar.Today;
 
@@ -15,21 +15,52 @@ internal sealed class ServerCalendarProvider(IGameDatabaseProvider database, Mas
 
     public async Task LoadAsync()
     {
-        var stored = await database.GetCalendarAsync();
-        Volatile.Write(ref _calendar, stored is null ? ServerCalendar.Today : CalendarOf(stored));
+        while (!await ShowStoredAsync())
+        {
+            var hasPlayers = await database.CountAccountsAsync() > 0;
+            if (await TrySaveAsync(ServerCalendar.OfServer(hasPlayers, timeProvider.GetUtcNow())))
+            {
+                return;
+            }
+        }
     }
 
-    public async Task SaveAsync(ServerCalendar calendar)
+    public async Task<bool> TrySaveAsync(ServerCalendar calendar)
     {
         masterData.For(calendar.Current);
-        await database.SaveCalendarAsync(new CalendarDataModel
+        var save = await database.SaveCalendarAsync(new CalendarDataModel
         {
             ShiftWeeks = calendar.Current.Weeks,
             EarlierShiftWeeks = [.. calendar.Earlier.Select(earlier => earlier.Weeks)],
+            IsReplaying = calendar.IsReplaying,
+            Version = calendar.Version,
         });
-        Volatile.Write(ref _calendar, calendar);
+        if (save == DocumentSave.Conflict)
+        {
+            await ShowStoredAsync();
+
+            return false;
+        }
+
+        Volatile.Write(ref _calendar, calendar with { Version = calendar.Version + 1 });
+
+        return true;
+    }
+
+    private async Task<bool> ShowStoredAsync()
+    {
+        var stored = await database.GetCalendarAsync();
+        if (stored is not null)
+        {
+            Volatile.Write(ref _calendar, CalendarOf(stored));
+        }
+
+        return stored is not null;
     }
 
     private static ServerCalendar CalendarOf(CalendarDataModel stored) =>
-        new(GameCalendar.WeeksBack(stored.ShiftWeeks), [.. stored.EarlierShiftWeeks.Select(GameCalendar.WeeksBack)]);
+        new(GameCalendar.WeeksBack(stored.ShiftWeeks), [.. stored.EarlierShiftWeeks.Select(GameCalendar.WeeksBack)], stored.Version)
+        {
+            IsReplaying = stored.IsReplaying,
+        };
 }

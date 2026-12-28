@@ -1,3 +1,4 @@
+using Gareth.Api.Tests.TestModels.Admin;
 using Gareth.Infrastructure.Providers.RequestLog;
 
 namespace Gareth.Api.Tests.Behavioral.Admin;
@@ -57,6 +58,8 @@ public class AdminRequestsSpecification : IClassFixture<WebApplicationFactoryFix
                 StatusCode = 200,
                 DurationMilliseconds = 12.3,
                 PlayerId = "1000001",
+                Body = null,
+                ClientAddress = null,
             },
             new()
             {
@@ -66,6 +69,8 @@ public class AdminRequestsSpecification : IClassFixture<WebApplicationFactoryFix
                 StatusCode = 200,
                 DurationMilliseconds = 0.5,
                 PlayerId = null,
+                Body = null,
+                ClientAddress = null,
             },
         });
     }

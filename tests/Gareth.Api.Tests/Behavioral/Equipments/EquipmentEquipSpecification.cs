@@ -1,7 +1,8 @@
-using Gareth.Api.Characters;
+using Gareth.Api.Tests.TestModels.Characters;
+using Gareth.Api.Tests.TestModels.Equipments;
 using Gareth.Domain.Characters;
-using Gareth.Infrastructure.Providers.Database.DataModels;
 using Gareth.Infrastructure.Providers.Database;
+using Gareth.Infrastructure.Providers.Database.DataModels;
 
 namespace Gareth.Api.Tests.Behavioral.Equipments;
 
@@ -38,8 +39,6 @@ public class EquipmentEquipSpecification : IClassFixture<WebApplicationFactoryFi
         _gameDatabaseProviderMock = mocks.Database;
         _gameDatabaseProviderMock.MockPlayerStore(() => _player);
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -56,7 +55,7 @@ public class EquipmentEquipSpecification : IClassFixture<WebApplicationFactoryFi
 
         Then("I expect the avatar with the other piece only, and the piece worn by nobody");
         response.ShouldBeOk();
-        var body = await response.ReadGameContentAsAsync<CharacterEquipResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestCharacterEquipResponseViewModel>();
         body.Characters.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new { CharacterId = StarterRoster.AvatarCharacterId, EquipmentIds = new[] { "e00000001" } });
         body.Equipments.Should().ContainSingle().Which.Should().BeEquivalentTo(
@@ -80,7 +79,7 @@ public class EquipmentEquipSpecification : IClassFixture<WebApplicationFactoryFi
         var response = await EquipAsync();
 
         Then("I expect both characters with what they wear now");
-        var body = await response.ReadGameContentAsAsync<CharacterEquipResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestCharacterEquipResponseViewModel>();
         body.Characters.Select(character => (character.CharacterId, string.Join(',', character.EquipmentIds))).Should().BeEquivalentTo(
             [(StarterRoster.AvatarCharacterId, "e00000002"), (CompanionId, "e00000001")]);
     }
@@ -95,7 +94,7 @@ public class EquipmentEquipSpecification : IClassFixture<WebApplicationFactoryFi
         var response = await EquipAsync();
 
         Then("I expect no characters and no pieces");
-        var body = await response.ReadGameContentAsAsync<CharacterEquipResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestCharacterEquipResponseViewModel>();
         body.Characters.Should().BeEmpty();
         body.Equipments.Should().BeEmpty();
     }

@@ -1,8 +1,7 @@
-using Gareth.Api.Friends;
-using Gareth.Api.Protocol;
-using Gareth.Api.Protocol.ViewModels;
+using Gareth.Api.Tests.TestModels.Friends;
+using Gareth.Api.Tests.TestModels.Protocol;
 using Gareth.Domain.Missions;
-using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 using static Gareth.Api.Tests.Common.TestFriends;
@@ -29,7 +28,7 @@ public class FriendApplicationSentSpecification : IClassFixture<WebApplicationFa
         _gameDatabaseProviderMock
             .Setup(a => a.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
             .Callback((PlayerDataModel saved) => _players[_players.FindIndex(player => player.Number == saved.Number)] = saved)
-            .ReturnsAsync(PlayerSave.Saved);
+            .ReturnsAsync(DocumentSave.Saved);
 
         var masterDataProviderMock = webApplicationFactory.Mock<IMasterDataProvider>();
         masterDataProviderMock.SetUpCountedMission(MissionTypes.FriendCount);
@@ -44,21 +43,26 @@ public class FriendApplicationSentSpecification : IClassFixture<WebApplicationFa
         var response = await _httpClient.PostGameAsync("/api/friend/application/sent", _request, Defaults.PlayerId);
 
         Then("I expect my application to Angela");
-        await response.ShouldBeOkWithGameResponseAsync(new FriendApplicationsResponseViewModel(
-            0, [new FriendApplicationStructViewModel(SentId, Profile(Angela, "Angela", 3, seenDaysAgo: 3))]));
+        await response.ShouldBeOkWithGameResponseAsync(new TestFriendApplicationsResponseViewModel
+        {
+            Code = 0,
+            Applications = [new TestFriendApplicationViewModel { ApplicationId = SentId, UserProfile = Profile(Angela, "Angela", 3, seenDaysAgo: 3) }],
+        });
     }
 
     #region Helpers
 
-    private static UserProfileStructViewModel Profile(long number, string name, int rank, int seenDaysAgo) => new(
-        UserIdOf(number),
-        name,
-        new UserRankStructViewModel(rank * 100, rank),
-        600100000000 + number,
-        0,
-        GameTime.Of(Defaults.UtcNow.AddDays(-seenDaysAgo)),
-        GameTime.Of(DateTimeOffset.FromUnixTimeSeconds(Defaults.RegisteredAtUnixSeconds)),
-        GameTime.Of(Defaults.UtcNow.AddDays(-seenDaysAgo)));
+    private static TestUserProfileViewModel Profile(long number, string name, int rank, int seenDaysAgo) => new()
+    {
+        UserId = UserIdOf(number),
+        Name = name,
+        Rank = new TestUserRankViewModel { Exp = rank * 100, Level = rank },
+        FavoriteMasterCharacterId = 600100000000 + number,
+        MasterUserTitleId = 0,
+        LoginAt = Defaults.UtcNow.AddDays(-seenDaysAgo).ToUnixTimeSeconds(),
+        RegisteredAt = DateTimeOffset.FromUnixTimeSeconds(Defaults.RegisteredAtUnixSeconds).ToUnixTimeSeconds(),
+        LastUpdatedAt = Defaults.UtcNow.AddDays(-seenDaysAgo).ToUnixTimeSeconds(),
+    };
 
     #endregion
 }

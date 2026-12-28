@@ -1,7 +1,6 @@
-using Gareth.Api.Protocol;
-using Gareth.Api.Protocol.ViewModels;
-using Gareth.Api.Staminas;
-using Gareth.Domain.Providers;
+using Gareth.Api.Tests.TestModels.Protocol;
+using Gareth.Api.Tests.TestModels.Staminas;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -70,8 +69,6 @@ public class StaminaRecoverySpecification : IClassFixture<WebApplicationFactoryF
                 _ => null,
             });
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -82,15 +79,33 @@ public class StaminaRecoverySpecification : IClassFixture<WebApplicationFactoryF
         var response = await RecoverAsync("/api/stamina/recovery");
 
         Then("I expect 183 stamina, over the most, one gem refill counted and 70 gems left");
-        await response.ShouldBeOkWithGameResponseAsync(new StaminaRecoveryResponseViewModel(
-            0,
-            ExpectedViewModels.StarterUserStatus() with
+        await response.ShouldBeOkWithGameResponseAsync(new TestStaminaRecoveryResponseViewModel
+        {
+            Code = 0,
+            UpdatedUserStatus = ExpectedViewModels.StarterUserStatus() with
             {
-                Stamina = new StaminaStructViewModel(183, MaxStamina, Defaults.UtcNowGameTime, 1, 0, Defaults.UtcNowGameTime),
-                EventStamina = new StaminaStructViewModel(3, MaxEventStamina, Defaults.UtcNowGameTime, 0, 0, GameTime.None),
+                Stamina = new TestStaminaViewModel
+                {
+                    Quantity = 183,
+                    MaxQuantity = MaxStamina,
+                    LastUpdatedTime = Defaults.UtcNowUnixSeconds,
+                    RecoveryCountByGem = 1,
+                    RecoveryCountByItem = 0,
+                    LastStaminaRecoveredAt = Defaults.UtcNowUnixSeconds,
+                },
+                EventStamina = new TestStaminaViewModel
+                {
+                    Quantity = 3,
+                    MaxQuantity = MaxEventStamina,
+                    LastUpdatedTime = Defaults.UtcNowUnixSeconds,
+                    RecoveryCountByGem = 0,
+                    RecoveryCountByItem = 0,
+                    LastStaminaRecoveredAt = 0,
+                },
             },
-            new GemStructViewModel(0, 70),
-            []));
+            UpdatedGem = new TestGemViewModel { ChargeAmount = 0, FreeAmount = 70 },
+            UpdatedItems = [],
+        });
 
         Then("I expect it saved");
         _gameDatabaseProviderMock.Verify(
@@ -117,8 +132,8 @@ public class StaminaRecoverySpecification : IClassFixture<WebApplicationFactoryF
         var response = await RecoverAsync("/api/stamina/recovery");
 
         Then("I expect the gems left and the refills counted");
-        var body = await response.ReadGameContentAsAsync<StaminaRecoveryResponseViewModel>();
-        body.UpdatedGem.Should().Be(new GemStructViewModel(0, gemsLeft));
+        var body = await response.ReadGameContentAsAsync<TestStaminaRecoveryResponseViewModel>();
+        body.UpdatedGem.Should().Be(new TestGemViewModel { ChargeAmount = 0, FreeAmount = gemsLeft });
         body.UpdatedUserStatus.Stamina.RecoveryCountByGem.Should().Be(refills);
     }
 

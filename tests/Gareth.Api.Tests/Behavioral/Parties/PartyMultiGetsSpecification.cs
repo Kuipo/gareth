@@ -1,6 +1,7 @@
-using Gareth.Api.Parties;
-using Gareth.Api.Protocol.ViewModels;
-using Gareth.Domain.Providers;
+using Gareth.Api.Tests.TestModels.Parties;
+using Gareth.Api.Tests.TestModels.Protocol;
+using Gareth.Api.Tests.TestModels.Users;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -32,8 +33,6 @@ public class PartyMultiGetsSpecification : IClassFixture<WebApplicationFactoryFi
 
         _gameDatabaseProviderMock.MockPlayerStore(() => _player);
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -44,7 +43,11 @@ public class PartyMultiGetsSpecification : IClassFixture<WebApplicationFactoryFi
         var response = await GetMultiPartiesAsync();
 
         Then("I expect the five starter co-op parties");
-        await response.ShouldBeOkWithGameResponseAsync(new PartyMultiGetsResponseViewModel(0, ExpectedViewModels.StarterMultiParties()));
+        await response.ShouldBeOkWithGameResponseAsync(new TestPartyMultiGetsResponseViewModel
+        {
+            Code = 0,
+            MultiParties = ExpectedViewModels.StarterMultiParties(),
+        });
     }
 
     [Fact(DisplayName = "Party multi gets should return the co-op parties the player stored")]
@@ -60,7 +63,7 @@ public class PartyMultiGetsSpecification : IClassFixture<WebApplicationFactoryFi
         var response = await GetMultiPartiesAsync();
 
         Then("I expect the stored party only");
-        var body = await response.ReadGameContentAsAsync<PartyMultiGetsResponseViewModel>();
+        var body = await response.ReadGameContentAsAsync<TestPartyMultiGetsResponseViewModel>();
         body.MultiParties.Should().ContainSingle().Which.Slots.Single().CharacterId.Should().Be("c00000002");
     }
 
@@ -78,9 +81,22 @@ public class PartyMultiGetsSpecification : IClassFixture<WebApplicationFactoryFi
         var response = await GetMultiPartiesAsync();
 
         Then("I expect the companion and the party to show 2,500 power");
-        await response.ShouldBeOkWithGameResponseAsync(new PartyMultiGetsResponseViewModel(
-            0,
-            [new MultiPartyStructViewModel(1, [new MultiPartySlotStructViewModel("c00000002", 2500)], [], 0, 0, 2500)]));
+        await response.ShouldBeOkWithGameResponseAsync(new TestPartyMultiGetsResponseViewModel
+        {
+            Code = 0,
+            MultiParties =
+            [
+                new TestMultiPartyViewModel
+                {
+                    PartyId = 1,
+                    Slots = [new TestMultiPartySlotViewModel { CharacterId = "c00000002", Score = 2500 }],
+                    MasterItemIds = [],
+                    MasterUserTitleId = 0,
+                    MasterUserTitleIdForEfficacy = 0,
+                    Score = 2500,
+                },
+            ],
+        });
     }
 
     #region Helpers

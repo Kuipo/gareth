@@ -1,3 +1,4 @@
+using Gareth.Api.Tests.TestModels.Users;
 using Gareth.Domain.Characters;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
@@ -56,11 +57,7 @@ public class UserClientIdSpecification : IClassFixture<WebApplicationFactoryFixt
         var response = await GetClientIdAsync("/api/user/client/id", _request);
 
         Then("I expect the response to be ok with the following user id");
-        await response.ShouldBeOkWithGameResponseAsync(new TestClientIdResponseViewModel
-        {
-            Code = 0,
-            UserId = 1000001,
-        });
+        await response.ShouldBeOkWithGameResponseAsync(new TestClientIdResponseViewModel { Code = 0, UserId = 1000001 });
     }
 
     [Fact(DisplayName = "User client id should look up the account by the account number in the x_uid")]

@@ -1,4 +1,5 @@
-using Gareth.Api.Quests;
+using Gareth.Api.Tests.TestModels.Quests;
+using Gareth.Api.Tests.TestModels.Users;
 using Gareth.Infrastructure.Providers.Database;
 using Gareth.Infrastructure.Providers.Database.DataModels;
 
@@ -27,8 +28,6 @@ public class QuestCancelSpecification : IClassFixture<WebApplicationFactoryFixtu
         _gameDatabaseProviderMock = mocks.Database;
         _gameDatabaseProviderMock.MockPlayerStore(() => _player);
 
-
-
         _httpClient = webApplicationFactory.CreateClient();
     }
 
@@ -44,7 +43,7 @@ public class QuestCancelSpecification : IClassFixture<WebApplicationFactoryFixtu
         var response = await _httpClient.PostGameAsync("/api/quest/cancel", _request, Defaults.PlayerId);
 
         Then("I expect an empty answer");
-        await response.ShouldBeOkWithGameResponseAsync(new QuestCancelResponseViewModel(0));
+        await response.ShouldBeOkWithGameResponseAsync(new TestQuestCancelResponseViewModel { Code = 0 });
 
         Then("I expect the player saved with no battle");
         _gameDatabaseProviderMock.Verify(

@@ -12,6 +12,8 @@ public static class AccountBalanceMapping
         new(balances.UserId, balances.Name, balances.Lucre, balances.FreeCrystals)
         {
             PlayerVersion = balances.PlayerVersion,
+            SpellShards = balances.SpellShards,
+            LoginDays = balances.LoginDays,
             TraderPoints =
             [
                 .. balances.TraderPoints.Select(point => new TraderPointSummary(
@@ -30,13 +32,13 @@ public static class AccountBalanceMapping
                     point.Limit,
                     point.IsOpen)),
             ],
-            UpgradeItems =
+            InventoryItems =
             [
-                .. balances.UpgradeItems
-                    .Select(item => (Item: item, Name: UpgradeItemNames.Of(item.MasterItemId)))
+                .. balances.InventoryItems
+                    .Select(item => (Item: item, Name: InventoryItemNames.Of(item.MasterItemId)))
                     .OrderBy(named => named.Name.Position)
                     .ThenBy(named => named.Item.MasterItemId)
-                    .Select(named => new UpgradeItemSummary(
+                    .Select(named => new InventoryItemSummary(
                         named.Item.MasterItemId,
                         named.Name.Name,
                         named.Name.Category,

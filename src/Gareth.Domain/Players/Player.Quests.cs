@@ -4,6 +4,7 @@ using Gareth.Domain.Gifts;
 using Gareth.Domain.Inventories;
 using Gareth.Domain.Missions;
 using Gareth.Domain.Providers;
+using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.Quests;
 using Gareth.Domain.SharedKernel;
 
@@ -249,6 +250,8 @@ public sealed partial class Player
             new MissionCount(MissionTypes.QuestEpisodeTypeClear, 1, mission => mission.TargetIdsA.Contains(masterInfo.EpisodeType)),
             new MissionCount(MissionTypes.QuestClearMemoryGem, wearsMemoryGem ? 1 : 0),
             new MissionCount(MissionTypes.QuestClearTimeRank, 1, mission => timeRank >= mission.ConditionA),
+            new MissionCount(MissionTypes.QuestChapterClearTimeRank, 1,
+                mission => mission.ConditionA == masterInfo.MasterQuestChapterId && timeRank >= mission.ConditionB),
         ];
     }
 }
