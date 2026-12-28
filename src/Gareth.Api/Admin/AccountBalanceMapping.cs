@@ -13,6 +13,8 @@ public static class AccountBalanceMapping
         {
             PlayerVersion = balances.PlayerVersion,
             SpellShards = balances.SpellShards,
+            AllyEchoHarvestTickets = balances.AllyEchoHarvestTickets,
+            LoginDays = balances.LoginDays,
             TraderPoints =
             [
                 .. balances.TraderPoints.Select(point => new TraderPointSummary(

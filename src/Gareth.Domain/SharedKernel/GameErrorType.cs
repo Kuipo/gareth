@@ -363,4 +363,10 @@ public enum GameErrorType
 
     [Description("The server has no game file at this address.")]
     AssetNotFound,
+
+    [Description("Login days must be a whole number from zero to 9,999 and cannot be reduced.")]
+    LoginDaysInvalid,
+
+    [Description("The harvest ticket balance must be a whole number from zero to 99,999.")]
+    HarvestTicketBalanceInvalid,
 }
