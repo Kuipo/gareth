@@ -1236,12 +1236,12 @@ public sealed class MasterDataProviderTests : IDisposable
         provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1030001, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1030002, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1030003, 99999, ReleaseWindow.Always));
+        provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1100001, 99999, ReleaseWindow.Always));
+        provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1100004, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1070001, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1062001, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1062002, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Should().NotContain(item => item.MasterItemId == 1061001 || item.MasterItemId == 1061002);
-        provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1100001, 99999, ReleaseWindow.Always));
-        provider.InventoryItems.Should().ContainEquivalentOf(new InventoryItemMasterInfo(1100004, 99999, ReleaseWindow.Always));
         provider.InventoryItems.Select(item => item.MasterItemId).Where(id => id / 10000 == 104).Should().Equal([.. crystalIds, 1049000]);
         provider.InventoryItems.Single(item => item.MasterItemId == 1120001).Release.IsOpenAt(actualNow, GameRegion.Americas).Should().BeFalse();
         provider.InventoryItems.Should().NotContain(item => item.MasterItemId == 9999999);
