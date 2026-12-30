@@ -12,6 +12,8 @@ namespace Gareth.Api.Tests.Behavioral.Admin;
 public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
 {
     private const long SmallTomeId = 1020001;
+    private const long SmallSpFillerId = 1062001;
+    private const long LargeSpFillerId = 1062002;
     private const long HarvestTicketId = 1080002;
     private const long HealthSerumId = 1120001;
     private const long UnnamedItemId = 1000;
@@ -49,6 +51,8 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
             new InventoryItemMasterInfo(HarvestTicketId, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(HealthSerumId, 99999, ReleaseWindow.Never),
             new InventoryItemMasterInfo(SmallTomeId, 99999, ReleaseWindow.Always),
+            new InventoryItemMasterInfo(SmallSpFillerId, 99999, ReleaseWindow.Always),
+            new InventoryItemMasterInfo(LargeSpFillerId, 99999, ReleaseWindow.Always),
         ]);
 
         _client = _context.CreateClient();
@@ -74,6 +78,24 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
                 Name = "Experience Tome (S)",
                 Category = "Experience Tomes",
                 Quantity = 40,
+                MaxLimit = 99999,
+                IsOpen = true,
+            },
+            new TestInventoryItemSummary
+            {
+                MasterItemId = SmallSpFillerId,
+                Name = "SP Filler (S)",
+                Category = "SP Fillers",
+                Quantity = 0,
+                MaxLimit = 99999,
+                IsOpen = true,
+            },
+            new TestInventoryItemSummary
+            {
+                MasterItemId = LargeSpFillerId,
+                Name = "SP Filler (L)",
+                Category = "SP Fillers",
+                Quantity = 0,
                 MaxLimit = 99999,
                 IsOpen = true,
             },
@@ -229,6 +251,46 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
         response.ShouldHaveStatusCode(HttpStatusCode.Conflict);
         _player.Items.Single().Quantity.Should().Be(41);
         _databaseMock.Verify(database => database.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()), Times.Once());
+    }
+
+    [Fact(DisplayName = "Admin set account inventory item should add an SP Filler without changing another filler")]
+    public async Task Test9()
+    {
+        Given("the player owns four small SP Fillers and no large ones");
+        _player = _player with { Items = [.. _player.Items, new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 }] };
+
+        When("I set large SP Fillers to 9,999");
+        var response = await SetAsync(LargeSpFillerId, new TestAccountBalanceChange { ExpectedAmount = 0, Amount = 9999 });
+
+        Then("I expect the large filler to be added and the small filler retained");
+        response.ShouldHaveStatusCode(HttpStatusCode.OK);
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = LargeSpFillerId, Quantity = 9999 });
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 });
+    }
+
+    [Theory(DisplayName = "Admin set account inventory item should preserve both SP Filler balances when saving ")]
+    [InlineData("Curious Cookies", 1100004)]
+    [InlineData("Ample Incense", 1100001)]
+    public async Task Test10(string _, long boostId)
+    {
+        Given("the player owns both sizes of SP Filler");
+        _player = _player with
+        {
+            Items =
+            [
+                new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 },
+                new BalanceDataModel { MasterId = LargeSpFillerId, Quantity = 7 },
+            ],
+        };
+
+        When("I set the boost balance");
+        var response = await SetAsync(boostId, new TestAccountBalanceChange { ExpectedAmount = 0, Amount = 25 });
+
+        Then("I expect only the boost to be added");
+        response.ShouldHaveStatusCode(HttpStatusCode.OK);
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = boostId, Quantity = 25 });
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 });
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = LargeSpFillerId, Quantity = 7 });
     }
 
     private async Task<HttpResponseMessage> GetAsync()
