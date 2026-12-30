@@ -73,6 +73,8 @@ public sealed partial class Player
         _questLog = parts.QuestLog;
         _staminaBars = parts.StaminaBars;
         _giftBox = parts.GiftBox;
+        PrimmWelcomeGiftIssued = parts.PrimmWelcomeGiftIssued;
+        LaunchBonusesIssued = parts.LaunchBonusesIssued;
         _lotteryBook = parts.LotteryBook;
         _lotteryBook.RestoreTutorial(_tutorialLog.Has(TutorialLotteryStepId), RegisteredAt);
         _exchangeLedger = parts.ExchangeLedger;

@@ -20,6 +20,8 @@ internal static class GiftBoxMapping
             ReceivedAt = gift.ReceivedAt?.ToUnixTimeSeconds(),
         })],
         GiftSequence = player.LastGiftNumber,
+        PrimmWelcomeGiftIssued = player.PrimmWelcomeGiftIssued,
+        LaunchBonusesIssued = player.LaunchBonusesIssued,
         ExtendCharacterCount = player.Extensions.Characters,
         ExtendMemoryGemCount = player.Extensions.MemoryGems,
         ExtendEquipmentCount = player.Extensions.Equipments,
