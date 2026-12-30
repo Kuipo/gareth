@@ -42,6 +42,8 @@ public class AccountDetailTests : BunitContext
             new InventoryItemSummary(1020001, "Experience Tome (S)", "Experience Tomes", tomeQuantity, 99999, true),
             new InventoryItemSummary(1120001, "Health Serum", "Serums", serumQuantity, 99999, false),
             new InventoryItemSummary(1070001, "Awakening Orb", "Awakening Orbs", orbQuantity, 99999, true),
+            new InventoryItemSummary(1100004, "Curious Cookies", "Boost items", 5, 99999, true),
+            new InventoryItemSummary(1100001, "Ample Incense", "Boost items", 5, 99999, true),
         ],
     };
 
@@ -335,15 +337,15 @@ public class AccountDetailTests : BunitContext
     [Fact(DisplayName = "Account detail should group inventory items and show each balance, cap, and release availability")]
     public void Test13()
     {
-        Given("the account has experience tomes, serums, and awakening orbs");
+        Given("the account has experience tomes, serums, awakening orbs and boosts");
         Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient { Account = _ => Task.FromResult(WithInventoryItems()) });
 
         When("I show the account detail page");
         var screen = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
 
-        Then("I expect the three groups and each item's current balance and limit");
+        Then("I expect the inventory groups and each item's current balance and limit");
         screen.Section("Inventory items").Headings
-            .Should().Equal("Inventory items", "Experience Tomes", "Serums", "Awakening Orbs");
+            .Should().Equal("Inventory items", "Experience Tomes", "Serums", "Awakening Orbs", "Boost items");
         screen.Section("Experience Tome (S)").Text.Should().Contain("Current: 50").And.Contain("Limit: 99,999");
         screen.Section("Health Serum").Text.Should().Contain("Current: 0").And.Contain("Not available at the current game date.");
         screen.Section("Awakening Orb").Text.Should().Contain("Awakening Orb");
@@ -915,5 +917,68 @@ public class AccountDetailTests : BunitContext
         loads.Should().Be(2);
         screen.Section("Set Spell Shards").Alert.Should().Contain("changed since the page loaded");
         screen.Field("New Spell Shards balance").Value.Should().Be("200");
+    }
+
+    [Fact(DisplayName = "Account detail should preserve a pending profile edit across a Lucre save")]
+    public void Test38()
+    {
+        Given("a profile with unsaved shards and stamina");
+        var details = new AccountDetails(UserId, 7, "Quilta", 80, 1200, 30, 40, 999, 999, 999999999, 999999999, 0, 10000);
+        var updates = new List<AccountUpdate>();
+        Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient
+        {
+            Account = _ => Task.FromResult(WithTraderPoints(20)),
+            EditorAccount = _ => Task.FromResult(details),
+            SetLucre = (_, change) =>
+            {
+                details = details with { Version = 8, Lucre = change.Amount };
+                return Task.FromResult(WithTraderPoints(20) with { Lucre = change.Amount });
+            },
+            UpdateAccount = (_, update) =>
+            {
+                updates.Add(update);
+                return Task.FromResult(details with { Stamina = 10 });
+            },
+        });
+        var cut = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
+        cut.Type("New Stamina balance", "10");
+        cut.Type("New Spell Shards balance", "100");
+        cut.Type("New Lucre balance", "11200");
+        cut.Press("Save Lucre");
+
+        When("I save just the stamina balance");
+        cut.Press("Save Stamina");
+
+        Then("I expect only the pending fields with the updated version");
+        details.Lucre.Should().Be(11200);
+        updates.Should().ContainSingle().Which.Should().Be(new AccountUpdate(8, null, null, null, 10, null));
+        cut.Field("New Spell Shards balance").Value.Should().Be("100");
+        cut.Field("New Event stamina balance").Value.Should().Be("40");
+    }
+
+    [Theory(DisplayName = "Account detail should save through the inventory editor for ")]
+    [InlineData("Curious Cookies", 1100004)]
+    [InlineData("Ample Incense", 1100001)]
+    public void Test39(string name, long id)
+    {
+        Given("both boost items in the account inventory");
+        var saved = new List<(long ItemId, AccountBalanceChange Change)>();
+        Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient
+        {
+            Account = _ => Task.FromResult(WithInventoryItems()),
+            SetInventoryItem = (_, itemId, change) =>
+            {
+                saved.Add((itemId, change));
+                return Task.FromResult(WithInventoryItems());
+            },
+        });
+        var screen = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
+        screen.Type($"New {name} balance", "25");
+
+        When("I save the selected boost");
+        screen.Press($"Save {name}");
+
+        Then("I expect only its inventory balance to be submitted with the original amount");
+        saved.Should().Equal((id, new AccountBalanceChange(5, 25)));
     }
 }

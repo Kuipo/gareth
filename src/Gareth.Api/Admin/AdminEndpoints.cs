@@ -29,6 +29,7 @@ public static class AdminEndpoints
         admin.MapGet(AdminRoutes.Calendar, GetCalendarAsync).WithName("AdminCalendar");
         admin.MapPut(AdminRoutes.Calendar, ChangeGameDateAsync).WithName("AdminChangeGameDate");
         admin.MapPut(AdminRoutes.CalendarEvent, OpenEventAsync).WithName("AdminOpenEvent");
+        admin.MapAccountEditorAdminEndpoints();
         admin.MapPut(AdminRoutes.CalendarHarvest, OpenHarvestAsync).WithName("AdminOpenHarvest");
         admin.MapPut(AdminRoutes.CalendarReplay, ReplayFromLaunchAsync).WithName("AdminReplayFromLaunch");
         admin.MapAccountBalanceAdminEndpoints();

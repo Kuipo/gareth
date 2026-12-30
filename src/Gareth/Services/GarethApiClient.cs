@@ -14,6 +14,30 @@ public class GarethApiClient(HttpClient httpClient) : IGarethApiClient
     public async Task<IReadOnlyList<AccountSummary>> ListAccountsAsync(CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<List<AccountSummary>>(AdminRoutes.Accounts, cancellationToken) ?? [];
 
+    public async Task<AccountDetails> GetAccountEditorAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"{AdminRoutes.Accounts}/{userId}/editor", cancellationToken);
+        return await ReadAccountAsync(response, cancellationToken);
+    }
+
+    public async Task<AccountDetails> UpdateAccountAsync(long userId, AccountUpdate update, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"{AdminRoutes.Accounts}/{userId}/editor", update, cancellationToken);
+        return await ReadAccountAsync(response, cancellationToken);
+    }
+
+    private static async Task<AccountDetails> ReadAccountAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new HttpRequestException(await ReasonOfAsync(response, cancellationToken), null, response.StatusCode);
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<AccountDetails>(cancellationToken)
+            ?? throw new HttpRequestException("The API returned no account values.");
+    }
+
     public async Task<AccountBalanceSummary> GetAccountAsync(long userId, CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<AccountBalanceSummary>($"{AdminRoutes.Accounts}/{userId}", cancellationToken)
             ?? throw new HttpRequestException("The API returned no account balances.");

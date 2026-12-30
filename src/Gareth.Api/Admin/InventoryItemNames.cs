@@ -66,6 +66,11 @@ public static class InventoryItemNames
             new(1048003, "Dryad Gold"),
             new(1049000, "Benevodon Prismacoin"),
         ]),
+        new("Boost items",
+        [
+            new(1100004, "Curious Cookies"),
+            new(1100001, "Ample Incense"),
+        ]),
         new("Harvest tickets",
         [
             new(1080002, "4★ Ally-Echo Harvest Ticket"),

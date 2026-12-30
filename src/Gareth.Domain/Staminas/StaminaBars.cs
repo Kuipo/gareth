@@ -112,10 +112,16 @@ public sealed class StaminaBars(StaminaGauge? normal, StaminaGauge? @event)
     private static int MaxOf(bool isEvent, int rankLevel, IMasterDataProvider masterDataProvider) =>
         masterDataProvider.MaxStaminaOf(rankLevel, isEvent) is > 0 and var maxQuantity ? maxQuantity : StarterStamina;
 
-    private static int CeilingOf(bool isEvent, IMasterDataProvider masterDataProvider) =>
+    internal static int CeilingOf(bool isEvent, IMasterDataProvider masterDataProvider) =>
         masterDataProvider.DefineValueOf(isEvent ? Defines.EventStaminaMaxRecoveryCount : Defines.StaminaMaxRecoveryCount) is > 0 and var ceiling
             ? (int)ceiling
             : int.MaxValue;
+
+    internal void SetQuantity(bool isEvent, int quantity, int rankLevel, GameRegion region, IMasterDataProvider masterDataProvider, DateTimeOffset now)
+    {
+        var gauge = GaugeAt(isEvent, rankLevel, region, masterDataProvider, now);
+        Store(isEvent, gauge with { Quantity = quantity, LastUpdatedAt = now });
+    }
 
     private StaminaGauge GaugeAt(bool isEvent, int rankLevel, GameRegion region, IMasterDataProvider masterDataProvider, DateTimeOffset now)
     {

@@ -13,6 +13,7 @@ internal sealed partial class MasterDataProvider
             .Concat(Load("MasterStatusWaterItem.json", stream => ReadInventoryItems(stream, "MasterStatusWaterItemId"), options.Directory))
             .Concat(Load("MasterCharacterAwakeItem.json", stream => ReadInventoryItems(stream, "MasterCharacterAwakeItemId"), options.Directory))
             .Concat(Load("MasterManaBoardItem.json", stream => ReadInventoryItems(stream, "MasterManaBoardItemId"), options.Directory))
+            .Concat(Load("MasterBoostItem.json", stream => ReadInventoryItems(stream, "MasterBoostItemId"), options.Directory))
             .Concat(Load("MasterLottery.json", ReadHarvestTickets, options.Directory))
             .ToDictionary();
 

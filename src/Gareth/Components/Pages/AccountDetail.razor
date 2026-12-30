@@ -38,7 +38,7 @@ else
         </div>
     </dl>
 
-    <div class="balance-panels">
+    <div class="balance-panels" @key="(UserId, reload, 0)">
         <section class="panel" aria-labelledby="lucre-heading">
             <h2 id="lucre-heading">Set Lucre</h2>
             <BalanceEditor InputId="lucre-amount" Name="Lucre" Quantity="account.Lucre" MaxLimit="BalanceLimit" Disabled="busy"
@@ -83,6 +83,46 @@ else
                              Disabled="busy" Save="(itemId, change) => SaveAsync(() => Api.SetTraderPointsAsync(UserId, itemId, change))" />
     }
 
+    @if (profileError is not null)
+    {
+        <p class="notice notice-error" role="alert">@profileError</p>
+    }
+    @if (profile is { } values)
+    {
+        <section class="panel point-editor" aria-labelledby="profile-heading" @key="(UserId, reload)">
+            <h2 id="profile-heading">Player name</h2>
+            <form class="balance-form" @onsubmit="SaveNameAsync" @onsubmit:preventDefault>
+                <label for="account-name">New player name</label>
+                <input id="account-name" type="text" autocomplete="off" @bind="name" disabled="@busy" />
+                <button class="button button-primary" type="submit" disabled="@(busy || name == values.Name)">Save player name</button>
+            </form>
+            @if (nameError is not null)
+            {
+                <p role="alert" class="notice notice-error">@nameError</p>
+            }
+            @if (nameSaved)
+            {
+                <p role="status" class="notice notice-ok">Player name saved.</p>
+            }
+        </section>
+        <div class="balance-panels" @key="(UserId, reload, 1)">
+            <section class="panel" aria-labelledby="stamina-heading">
+                <h2 id="stamina-heading">Stamina</h2>
+                <p class="hint">Current: <strong>@Format(values.Stamina)</strong> · Limit: @Format(values.StaminaLimit)</p>
+                <BalanceEditor InputId="account-stamina" Name="Stamina"
+                               Quantity="values.Stamina" MaxLimit="values.StaminaLimit" Disabled="busy"
+                               Save="change => SaveProfileAsync(Edit(values) with { Stamina = change.Amount })" />
+            </section>
+            <section class="panel" aria-labelledby="event-stamina-heading">
+                <h2 id="event-stamina-heading">Event stamina</h2>
+                <p class="hint">Current: <strong>@Format(values.EventStamina)</strong> · Limit: @Format(values.EventStaminaLimit)</p>
+                <BalanceEditor InputId="account-event-stamina" Name="Event stamina"
+                               Quantity="values.EventStamina" MaxLimit="values.EventStaminaLimit" Disabled="busy"
+                               Save="change => SaveProfileAsync(Edit(values) with { EventStamina = change.Amount })" />
+            </section>
+        </div>
+    }
+
     @if (account.InventoryItems.Count > 0)
     {
         <section class="panel inventory-items-editor" aria-labelledby="inventory-items-heading">
@@ -113,9 +153,9 @@ else
         </section>
     }
 
-    <AccountTransfer Account="account" OnImported="ReadAsync" />
+    <AccountTransfer Account="account" OnImported="ReloadProfileAsync" />
 
-    <p class="hint">Changes are saved immediately. A player may need to reopen a screen or relaunch the game to see an updated balance.</p>
+    <p class="hint">A player may need to reopen a screen or relaunch the game to see an updated balance.</p>
     <button class="button" type="button" disabled="@busy" @onclick="LoadAsync">Refresh balances</button>
 }
 
@@ -128,6 +168,91 @@ else
     private AccountBalanceSummary? account;
     private string? loadError;
     private bool busy;
+    private int reload;
+
+    private async Task ReloadProfileAsync()
+    {
+        profile = null;
+        nameSaved = false;
+        nameError = null;
+        reload++;
+        await ReadAsync();
+    }
+
+    private AccountDetails? profile;
+    private string? profileError;
+    private string name = string.Empty;
+    private string? nameError;
+    private bool nameSaved;
+
+    private static AccountUpdate Edit(AccountDetails values) => new(values.Version, null, null, null, null, null);
+
+    private void SetProfile(AccountDetails values)
+    {
+        if (profile is null || profile.Name != values.Name)
+        {
+            name = values.Name;
+        }
+
+        profile = values;
+        profileError = null;
+    }
+
+    private async Task ReadProfileAsync()
+    {
+        try
+        {
+            SetProfile(await Api.GetAccountEditorAsync(UserId));
+        }
+        catch (HttpRequestException)
+        {
+            profile = null;
+            profileError = "Could not load the profile and items. Refresh balances to retry.";
+        }
+    }
+
+    private async Task SaveNameAsync()
+    {
+        if (profile is null || busy || name == profile.Name)
+        {
+            return;
+        }
+
+        nameError = null;
+        nameSaved = false;
+        try
+        {
+            await SaveProfileAsync(Edit(profile) with { Name = name });
+            name = profile!.Name;
+            nameSaved = true;
+        }
+        catch (HttpRequestException exception)
+        {
+            nameError = exception.StatusCode == System.Net.HttpStatusCode.BadRequest ? exception.Message : "Could not save the player name.";
+        }
+    }
+
+    private async Task SaveProfileAsync(AccountUpdate update)
+    {
+        busy = true;
+        StateHasChanged();
+        try
+        {
+            var saved = await Api.UpdateAccountAsync(UserId, update);
+            SetProfile(saved);
+            account = account! with { Name = saved.Name, PlayerVersion = saved.Version };
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            await ReadAsync();
+            throw;
+        }
+        finally
+        {
+            busy = false;
+            StateHasChanged();
+        }
+    }
 
     private string DisplayName => string.IsNullOrWhiteSpace(account?.Name) ? "(not named yet)" : account.Name;
 
@@ -137,16 +262,23 @@ else
 
     private async Task LoadAsync()
     {
+        profile = null;
+        nameSaved = false;
+        nameError = null;
+        reload++;
         account = null;
         await ReadAsync();
     }
 
     private async Task ReadAsync()
     {
-        loadError = null;
         loadError = await ApiCall.LoadAsync(
             "Could not load the account.",
-            async () => account = await Api.GetAccountAsync(UserId),
+            async () =>
+            {
+                account = await Api.GetAccountAsync(UserId);
+                await ReadProfileAsync();
+            },
             (System.Net.HttpStatusCode.NotFound, "This account has no enrolled player."));
     }
 
@@ -157,6 +289,7 @@ else
         try
         {
             account = await save();
+            await ReadProfileAsync();
         }
         catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
         {

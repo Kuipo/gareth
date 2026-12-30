@@ -12,6 +12,8 @@ public sealed class Balances(IEnumerable<Balance> balances, int limit)
 
     public const long SpellShardPointId = 401030001;
 
+    public const long ReleaseCelebrationHarvestTokenItemId = 6007002001;
+
     private readonly Dictionary<long, int> _quantities = balances.ToDictionary(balance => balance.MasterId, balance => balance.Quantity);
 
     public IReadOnlyList<Balance> All =>
@@ -20,6 +22,8 @@ public sealed class Balances(IEnumerable<Balance> balances, int limit)
     public bool IsWithinLimit => _quantities.Values.All(quantity => quantity >= 0 && quantity <= limit);
 
     public Balance Of(long masterId) => new(masterId, _quantities.GetValueOrDefault(masterId));
+
+    internal void Set(Balance balance) => _quantities[balance.MasterId] = balance.Quantity;
 
     public int LimitOf(int maxLimit) => Math.Min(maxLimit, limit);
 

@@ -42,6 +42,8 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
 
         _context.Mock<IMasterDataProvider>().Setup(provider => provider.InventoryItems).Returns(
         [
+            new InventoryItemMasterInfo(1100001, 99999, ReleaseWindow.Always),
+            new InventoryItemMasterInfo(1100004, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(UnnamedItemId, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(AwakeningOrbId, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(HarvestTicketId, 99999, ReleaseWindow.Always),
@@ -89,6 +91,24 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
                 MasterItemId = AwakeningOrbId,
                 Name = "Awakening Orb",
                 Category = "Awakening Orbs",
+                Quantity = 0,
+                MaxLimit = 99999,
+                IsOpen = true,
+            },
+            new TestInventoryItemSummary
+            {
+                MasterItemId = 1100004,
+                Name = "Curious Cookies",
+                Category = "Boost items",
+                Quantity = 0,
+                MaxLimit = 99999,
+                IsOpen = true,
+            },
+            new TestInventoryItemSummary
+            {
+                MasterItemId = 1100001,
+                Name = "Ample Incense",
+                Category = "Boost items",
                 Quantity = 0,
                 MaxLimit = 99999,
                 IsOpen = true,

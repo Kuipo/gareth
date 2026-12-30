@@ -415,6 +415,55 @@ public sealed class GarethApiClientTests : IDisposable
         error.Message.Should().Be("Check this account first.");
     }
 
+    [Fact(DisplayName = "Gareth api client should read values from the selected account endpoint")]
+    public async Task Test37()
+    {
+        Given("the api responds with account values");
+        _responseContent = EditorAccountJson;
+
+        When("I read an account");
+        var account = await _apiClient.GetAccountEditorAsync(1000002, Xunit.TestContext.Current.CancellationToken);
+
+        Then("I expect its current values and a request for that account");
+        account.Gems.Should().Be(100);
+        account.Version.Should().Be(7);
+        _apiStub.Requests.Should().ContainSingle().Which.RequestUri.Should().Be(new Uri("https://api.example/admin/accounts/1000002/editor"));
+    }
+
+    [Fact(DisplayName = "Gareth api client should send the expected version and edited values to the selected account")]
+    public async Task Test38()
+    {
+        Given("the api accepts account edits");
+        _responseContent = EditorAccountJson;
+        var update = new AccountUpdate(7, null, 1234, null, null, null);
+
+        When("I save an account edit");
+        await _apiClient.UpdateAccountAsync(1000002, update, Xunit.TestContext.Current.CancellationToken);
+
+        Then("I expect a put to the account with the submitted values");
+        var request = _apiStub.Requests.Should().ContainSingle().Subject;
+        request.Method.Should().Be(HttpMethod.Put);
+        request.RequestUri.Should().Be(new Uri("https://api.example/admin/accounts/1000002/editor"));
+        (await request.Content!.ReadAsStringAsync(Xunit.TestContext.Current.CancellationToken)).Should().Be(
+            """{"expectedVersion":7,"name":null,"gems":1234,"lucre":null,"stamina":null,"eventStamina":null,"releaseCelebrationHarvestTokens":null}""");
+    }
+
+    [Fact(DisplayName = "Gareth api client should report why an account edit was refused")]
+    public async Task Test39()
+    {
+        Given("the api refuses a stale edit");
+        _statusCode = HttpStatusCode.BadRequest;
+        _responseContent = """{"title":"Stale edit","detail":"Reload the account values."}""";
+
+        When("I save the account edit");
+        var save = () => _apiClient.UpdateAccountAsync(1000002, new AccountUpdate(7, null, 1234, null, null, null), Xunit.TestContext.Current.CancellationToken);
+
+        Then("I expect the server's message");
+        (await save.Should().ThrowAsync<HttpRequestException>()).Which.Message.Should().Be("Reload the account values.");
+    }
+
+    private const string EditorAccountJson = """{"userId":1000002,"version":7,"name":"Quilta","gems":100,"lucre":200,"stamina":30,"eventStamina":40,"staminaLimit":999,"eventStaminaLimit":999,"gemLimit":999999999,"lucreLimit":999999999,"releaseCelebrationHarvestTokens":0,"releaseCelebrationHarvestTokenLimit":10000}""";
+
     private const string CalendarJson = """{"weeksBack":236,"gameDate":"2022-05-24","events":[]}""";
     private const string AccountJson = """{"userId":1000001,"name":"Quilta","lucre":1200,"freeCrystals":80}""";
 

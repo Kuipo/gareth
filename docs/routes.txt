@@ -10,6 +10,8 @@ PUT       /admin/accounts/{userId:long}/login-days                              
 PUT       /admin/accounts/{userId:long}/lucre                                          AdminSetAccountLucre
 PUT       /admin/accounts/{userId:long}/spell-shards                                   AdminSetAccountSpellShards
 PUT       /admin/accounts/{userId:long}/trader-points/{masterLotteryPointItemId:long}  AdminSetAccountTraderPoints
+GET       /admin/accounts/{userId}/editor                                              AdminAccountEditor
+PUT       /admin/accounts/{userId}/editor                                              AdminUpdateAccount
 GET       /admin/calendar                                                              AdminCalendar
 PUT       /admin/calendar                                                              AdminChangeGameDate
 PUT       /admin/calendar/event                                                        AdminOpenEvent

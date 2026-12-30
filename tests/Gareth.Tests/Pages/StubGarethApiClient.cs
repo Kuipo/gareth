@@ -9,6 +9,11 @@ public sealed class StubGarethApiClient : IGarethApiClient
 
     public Func<Task<IReadOnlyList<AccountSummary>>> Accounts { get; init; } = () => throw new HttpRequestException("Not stubbed");
 
+    public Func<long, Task<AccountDetails>> EditorAccount { get; init; } = id => Task.FromResult(
+        new AccountDetails(id, 7, "Quilta", 80, 1200, 30, 40, 999, 999, 999999999, 999999999, 0, 10000));
+
+    public Func<long, AccountUpdate, Task<AccountDetails>> UpdateAccount { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
     public Func<long, Task<AccountBalanceSummary>> Account { get; init; } = _ => throw new HttpRequestException("Not stubbed");
 
     public Func<long, Task<PlayerTransferPackage>> ExportPlayer { get; init; } = _ => throw new HttpRequestException("Not stubbed");
@@ -60,6 +65,10 @@ public sealed class StubGarethApiClient : IGarethApiClient
     public Task<ServerStatus> GetStatusAsync(CancellationToken cancellationToken = default) => Status();
 
     public Task<IReadOnlyList<AccountSummary>> ListAccountsAsync(CancellationToken cancellationToken = default) => Accounts();
+
+    public Task<AccountDetails> GetAccountEditorAsync(long userId, CancellationToken cancellationToken = default) => EditorAccount(userId);
+
+    public Task<AccountDetails> UpdateAccountAsync(long userId, AccountUpdate update, CancellationToken cancellationToken = default) => UpdateAccount(userId, update);
 
     public Task<AccountBalanceSummary> GetAccountAsync(long userId, CancellationToken cancellationToken = default) => Account(userId);
 

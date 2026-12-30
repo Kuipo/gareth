@@ -337,6 +337,12 @@ public enum GameErrorType
     [Description("Only the host can change a co-op room.")]
     CoopRoomNotHost,
 
+    [Description("The account values are invalid.")]
+    AccountEditInvalid,
+
+    [Description("The account changed while you were editing it. Reload its values and try again.")]
+    AccountEditConflict,
+
     [Description("No invite campaign is open, or the player started playing before it began.")]
     InviteClosed,
 

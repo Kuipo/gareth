@@ -8,6 +8,10 @@ public interface IGarethApiClient
 
     Task<IReadOnlyList<AccountSummary>> ListAccountsAsync(CancellationToken cancellationToken = default);
 
+    Task<AccountDetails> GetAccountEditorAsync(long userId, CancellationToken cancellationToken = default);
+
+    Task<AccountDetails> UpdateAccountAsync(long userId, AccountUpdate update, CancellationToken cancellationToken = default);
+
     Task<AccountBalanceSummary> GetAccountAsync(long userId, CancellationToken cancellationToken = default);
 
     Task<PlayerTransferPackage> ExportPlayerAsync(long userId, CancellationToken cancellationToken = default);

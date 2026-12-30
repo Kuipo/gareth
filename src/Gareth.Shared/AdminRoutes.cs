@@ -6,6 +6,7 @@ public static class AdminRoutes
     public const string Status = Prefix + "/status";
     public const string Accounts = Prefix + "/accounts";
     public const string Account = Accounts + "/{userId:long}";
+    public const string AccountEditor = Accounts + "/{userId}/editor";
     public const string AccountLucre = Account + "/lucre";
     public const string AccountCrystals = Account + "/crystals";
     public const string AccountSpellShards = Account + "/spell-shards";
