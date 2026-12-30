@@ -1065,4 +1065,21 @@ public class AccountDetailTests : BunitContext
         screen.Field("New player name").Value.Should().Be("Rion");
         screen.Alert.Should().Contain("player name changed");
     }
+
+    [Theory(DisplayName = "Account detail should disable saving a player name that is ")]
+    [InlineData("empty", "")]
+    [InlineData("blank", "   ")]
+    [InlineData("unchanged after trimming", " Quilta ")]
+    public void Test43(string _, string name)
+    {
+        Given("a player with a name");
+        Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient { Account = _ => Task.FromResult(Initial) });
+        var screen = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
+
+        When("I type the proposed name");
+        screen.Type("New player name", name);
+
+        Then("I expect the save button to stay disabled");
+        screen.EnabledButtons.Should().NotContain("Save player name");
+    }
 }

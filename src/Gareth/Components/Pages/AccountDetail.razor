@@ -42,9 +42,10 @@ else
         <h2 id="profile-heading">Player name</h2>
         <form class="balance-form" @onsubmit="SaveNameAsync" @onsubmit:preventDefault>
             <label for="account-name">New player name</label>
-            <input id="account-name" type="text" autocomplete="off" disabled="@busy"
-                   @bind:get="pendingName?.Name ?? account.Name" @bind:set="value => pendingName = new AccountNameChange(account.Name, value ?? string.Empty)" />
-            <button class="button button-primary" type="submit" disabled="@(busy || pendingName is null || pendingName.Name == account.Name)">Save player name</button>
+            <input id="account-name" type="text" autocomplete="off" required disabled="@busy"
+                   @bind:event="oninput" @bind:get="pendingName?.Name ?? account.Name"
+                   @bind:set="value => pendingName = new AccountNameChange(account.Name, value ?? string.Empty)" />
+            <button class="button button-primary" type="submit" disabled="@(!CanSaveName)">Save player name</button>
         </form>
         @if (nameError is not null)
         {
@@ -164,6 +165,8 @@ else
     private string? nameError;
     private bool nameSaved;
 
+    private bool CanSaveName => !busy && !string.IsNullOrWhiteSpace(pendingName?.Name) && pendingName.Name.Trim() != account?.Name;
+
     private string DisplayName => string.IsNullOrWhiteSpace(account?.Name) ? "(not named yet)" : account.Name;
 
     private static string Format(int amount) => amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
@@ -190,7 +193,7 @@ else
 
     private async Task SaveNameAsync()
     {
-        if (pendingName is not { } change || busy)
+        if (!CanSaveName || pendingName is not { } change)
         {
             return;
         }

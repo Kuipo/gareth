@@ -37,14 +37,17 @@ public sealed class AdminSetAccountNameSpecification : IDisposable
         _scenario.DatabaseMock.Verify(database => database.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()), Times.Never());
     }
 
-    [Fact(DisplayName = "Admin set account name should reject control characters in names")]
-    public async Task Test3()
+    [Theory(DisplayName = "Admin set account name should reject ")]
+    [InlineData("an empty name", "")]
+    [InlineData("a blank name", "   ")]
+    [InlineData("a control character", "R\nion")]
+    public async Task Test3(string _, string name)
     {
-        When("I submit a name containing a newline");
-        var response = await _scenario.SetAsync("name", new { ExpectedName = "Quilta", Name = "R\nion" });
+        When("I submit the invalid name");
+        var response = await _scenario.SetAsync("name", new { ExpectedName = "Quilta", Name = name });
 
         Then("I expect a validation error without saving");
-        await response.ShouldBeTheFollowingServiceExceptionBadRequestAsync("PlayerNameInvalid", "The player name cannot contain control characters.");
+        await response.ShouldBeTheFollowingServiceExceptionBadRequestAsync("PlayerNameInvalid", "Enter a nonblank player name without control characters.");
         _scenario.DatabaseMock.Verify(database => database.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()), Times.Never());
     }
 }

@@ -10,7 +10,7 @@ public sealed partial class Player
 
     public bool EditName(string? expectedName, string name)
     {
-        if (name is null || name.Any(char.IsControl))
+        if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl))
         {
             throw new GameException(GameErrorType.PlayerNameInvalid);
         }
