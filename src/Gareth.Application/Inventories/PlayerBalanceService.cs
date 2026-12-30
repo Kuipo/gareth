@@ -42,7 +42,7 @@ internal class PlayerBalanceService(
 
     private async Task<PlayerBalances> EditAsync(long userId, Func<Player, bool> edit)
     {
-        var (balances, _) = await playerChanges.ApplyAsync(
+        var (balances, saved) = await playerChanges.ApplyAsync(
             IdOf(userId),
             player =>
             {
@@ -52,7 +52,7 @@ internal class PlayerBalanceService(
             },
             result => result.IsChanged);
 
-        return balances;
+        return saved ? balances with { PlayerVersion = balances.PlayerVersion + 1 } : balances;
     }
 
     private PlayerBalances BalancesOf(Player player)
