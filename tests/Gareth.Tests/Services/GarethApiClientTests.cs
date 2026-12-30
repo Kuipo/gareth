@@ -415,55 +415,6 @@ public sealed class GarethApiClientTests : IDisposable
         error.Message.Should().Be("Check this account first.");
     }
 
-    [Fact(DisplayName = "Gareth api client should read values from the selected account endpoint")]
-    public async Task Test37()
-    {
-        Given("the api responds with account values");
-        _responseContent = EditorAccountJson;
-
-        When("I read an account");
-        var account = await _apiClient.GetAccountEditorAsync(1000002, Xunit.TestContext.Current.CancellationToken);
-
-        Then("I expect its current values and a request for that account");
-        account.Gems.Should().Be(100);
-        account.Version.Should().Be(7);
-        _apiStub.Requests.Should().ContainSingle().Which.RequestUri.Should().Be(new Uri("https://api.example/admin/accounts/1000002/editor"));
-    }
-
-    [Fact(DisplayName = "Gareth api client should send the expected version and edited values to the selected account")]
-    public async Task Test38()
-    {
-        Given("the api accepts account edits");
-        _responseContent = EditorAccountJson;
-        var update = new AccountUpdate(7, null, 1234, null, null, null);
-
-        When("I save an account edit");
-        await _apiClient.UpdateAccountAsync(1000002, update, Xunit.TestContext.Current.CancellationToken);
-
-        Then("I expect a put to the account with the submitted values");
-        var request = _apiStub.Requests.Should().ContainSingle().Subject;
-        request.Method.Should().Be(HttpMethod.Put);
-        request.RequestUri.Should().Be(new Uri("https://api.example/admin/accounts/1000002/editor"));
-        (await request.Content!.ReadAsStringAsync(Xunit.TestContext.Current.CancellationToken)).Should().Be(
-            """{"expectedVersion":7,"name":null,"gems":1234,"lucre":null,"stamina":null,"eventStamina":null,"releaseCelebrationHarvestTokens":null}""");
-    }
-
-    [Fact(DisplayName = "Gareth api client should report why an account edit was refused")]
-    public async Task Test39()
-    {
-        Given("the api refuses a stale edit");
-        _statusCode = HttpStatusCode.BadRequest;
-        _responseContent = """{"title":"Stale edit","detail":"Reload the account values."}""";
-
-        When("I save the account edit");
-        var save = () => _apiClient.UpdateAccountAsync(1000002, new AccountUpdate(7, null, 1234, null, null, null), Xunit.TestContext.Current.CancellationToken);
-
-        Then("I expect the server's message");
-        (await save.Should().ThrowAsync<HttpRequestException>()).Which.Message.Should().Be("Reload the account values.");
-    }
-
-    private const string EditorAccountJson = """{"userId":1000002,"version":7,"name":"Quilta","gems":100,"lucre":200,"stamina":30,"eventStamina":40,"staminaLimit":999,"eventStaminaLimit":999,"gemLimit":999999999,"lucreLimit":999999999,"releaseCelebrationHarvestTokens":0,"releaseCelebrationHarvestTokenLimit":10000}""";
-
     private const string CalendarJson = """{"weeksBack":236,"gameDate":"2022-05-24","events":[]}""";
     private const string AccountJson = """{"userId":1000001,"name":"Quilta","lucre":1200,"freeCrystals":80}""";
 
@@ -676,6 +627,48 @@ public sealed class GarethApiClientTests : IDisposable
         request.Method.Should().Be(HttpMethod.Put);
         request.RequestUri.Should().Be(new Uri("https://api.example/admin/calendar/replay"));
         calendar.StartsOverAt.Should().Be(new DateTimeOffset(2028, 1, 10, 6, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact(DisplayName = "Gareth api client should update the player name with the old name as a guard")]
+    public async Task Test37()
+    {
+        Given("the api responds with the new player name");
+        _responseContent = """{"userId":1000001,"name":"Rion","lucre":1200,"freeCrystals":80}""";
+
+        When("I rename the player");
+        var account = await _apiClient.SetNameAsync(1000001, new AccountNameChange("Quilta", "Rion"), Xunit.TestContext.Current.CancellationToken);
+
+        Then("I expect both names on the name endpoint and the refreshed profile");
+        var request = _apiStub.Requests.Should().ContainSingle().Subject;
+        request.Method.Should().Be(HttpMethod.Put);
+        request.RequestUri.Should().Be(new Uri("https://api.example/admin/accounts/1000001/name"));
+        (await request.Content!.ReadAsStringAsync(Xunit.TestContext.Current.CancellationToken))
+            .Should().Be("""{"expectedName":"Quilta","name":"Rion"}""");
+        account.Name.Should().Be("Rion");
+    }
+
+    [Theory(DisplayName = "Gareth api client should guard a stamina change sent to ")]
+    [InlineData("stamina")]
+    [InlineData("event-stamina")]
+    public async Task Test38(string endpoint)
+    {
+        Given("the api responds with both stamina balances");
+        _responseContent = """{"userId":1000001,"name":"Quilta","lucre":1200,"freeCrystals":80,"stamina":50,"eventStamina":70}""";
+        var change = new AccountBalanceChange(30, endpoint == "stamina" ? 50 : 70);
+        var token = Xunit.TestContext.Current.CancellationToken;
+        Func<long, AccountBalanceChange, CancellationToken, Task<AccountBalanceSummary>> save =
+            endpoint == "stamina" ? _apiClient.SetStaminaAsync : _apiClient.SetEventStaminaAsync;
+
+        When("I edit the selected stamina balance");
+        var account = await save(1000001, change, token);
+
+        Then("I expect only the selected balance to be submitted and both balances returned");
+        var request = _apiStub.Requests.Should().ContainSingle().Subject;
+        request.Method.Should().Be(HttpMethod.Put);
+        request.RequestUri.Should().Be(new Uri($"https://api.example/admin/accounts/1000001/{endpoint}"));
+        (await request.Content!.ReadAsStringAsync(token)).Should().Be($$"""{"expectedAmount":30,"amount":{{change.Amount}}}""");
+        account.Stamina.Should().Be(50);
+        account.EventStamina.Should().Be(70);
     }
 
     private const string NoticeJson = """{"id":"notice-1","title":"Welcome","html":"<p>Body</p>","startsAt":"2026-12-26T16:05:00+00:00","endsAt":"2026-12-31T16:00:00+00:00"}""";

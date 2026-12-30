@@ -337,12 +337,6 @@ public enum GameErrorType
     [Description("Only the host can change a co-op room.")]
     CoopRoomNotHost,
 
-    [Description("The account values are invalid.")]
-    AccountEditInvalid,
-
-    [Description("The account changed while you were editing it. Reload its values and try again.")]
-    AccountEditConflict,
-
     [Description("No invite campaign is open, or the player started playing before it began.")]
     InviteClosed,
 
@@ -387,4 +381,10 @@ public enum GameErrorType
 
     [Description("Login days must be a whole number from zero to 9,999 and cannot be reduced.")]
     LoginDaysInvalid,
+
+    [Description("The player name cannot contain control characters.")]
+    PlayerNameInvalid,
+
+    [Description("Stamina must be a whole number within its recovery limit.")]
+    StaminaBalanceInvalid,
 }

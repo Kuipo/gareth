@@ -9,11 +9,6 @@ public sealed class StubGarethApiClient : IGarethApiClient
 
     public Func<Task<IReadOnlyList<AccountSummary>>> Accounts { get; init; } = () => throw new HttpRequestException("Not stubbed");
 
-    public Func<long, Task<AccountDetails>> EditorAccount { get; init; } = id => Task.FromResult(
-        new AccountDetails(id, 7, "Quilta", 80, 1200, 30, 40, 999, 999, 999999999, 999999999, 0, 10000));
-
-    public Func<long, AccountUpdate, Task<AccountDetails>> UpdateAccount { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
-
     public Func<long, Task<AccountBalanceSummary>> Account { get; init; } = _ => throw new HttpRequestException("Not stubbed");
 
     public Func<long, Task<PlayerTransferPackage>> ExportPlayer { get; init; } = _ => throw new HttpRequestException("Not stubbed");
@@ -27,6 +22,12 @@ public sealed class StubGarethApiClient : IGarethApiClient
     public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetSpellShards { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
 
     public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetLoginDays { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
+    public Func<long, AccountNameChange, Task<AccountBalanceSummary>> SetName { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
+    public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetStamina { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
+    public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetEventStamina { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
 
     public Func<long, long, AccountBalanceChange, Task<AccountBalanceSummary>> SetEventPoints { get; init; } = (_, _, _) => throw new HttpRequestException("Not stubbed");
 
@@ -66,10 +67,6 @@ public sealed class StubGarethApiClient : IGarethApiClient
 
     public Task<IReadOnlyList<AccountSummary>> ListAccountsAsync(CancellationToken cancellationToken = default) => Accounts();
 
-    public Task<AccountDetails> GetAccountEditorAsync(long userId, CancellationToken cancellationToken = default) => EditorAccount(userId);
-
-    public Task<AccountDetails> UpdateAccountAsync(long userId, AccountUpdate update, CancellationToken cancellationToken = default) => UpdateAccount(userId, update);
-
     public Task<AccountBalanceSummary> GetAccountAsync(long userId, CancellationToken cancellationToken = default) => Account(userId);
 
     public Task<PlayerTransferPackage> ExportPlayerAsync(long userId, CancellationToken cancellationToken = default) => ExportPlayer(userId);
@@ -84,6 +81,12 @@ public sealed class StubGarethApiClient : IGarethApiClient
     public Task<AccountBalanceSummary> SetSpellShardsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetSpellShards(userId, change);
 
     public Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetLoginDays(userId, change);
+
+    public Task<AccountBalanceSummary> SetNameAsync(long userId, AccountNameChange change, CancellationToken cancellationToken = default) => SetName(userId, change);
+
+    public Task<AccountBalanceSummary> SetStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetStamina(userId, change);
+
+    public Task<AccountBalanceSummary> SetEventStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetEventStamina(userId, change);
 
     public Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         SetEventPoints(userId, masterPointId, change);

@@ -956,41 +956,32 @@ public class AccountDetailTests : BunitContext
         screen.Field("New SP Filler (L) balance").Value.Should().Be("9999");
     }
 
-    [Fact(DisplayName = "Account detail should preserve a pending profile edit across a Lucre save")]
+    [Fact(DisplayName = "Account detail should save a player name without submitting pending stamina")]
     public void Test39()
     {
-        Given("a profile with unsaved shards and stamina");
-        var details = new AccountDetails(UserId, 7, "Quilta", 80, 1200, 30, 40, 999, 999, 999999999, 999999999, 0, 10000);
-        var updates = new List<AccountUpdate>();
+        Given("a name edit and pending stamina");
+        var saved = new List<AccountNameChange>();
         Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient
         {
-            Account = _ => Task.FromResult(WithTraderPoints(20)),
-            EditorAccount = _ => Task.FromResult(details),
-            SetLucre = (_, change) =>
+            Account = _ => Task.FromResult(Initial with { Stamina = 30, StaminaLimit = 999 }),
+            SetName = (_, change) =>
             {
-                details = details with { Version = 8, Lucre = change.Amount };
-                return Task.FromResult(WithTraderPoints(20) with { Lucre = change.Amount });
-            },
-            UpdateAccount = (_, update) =>
-            {
-                updates.Add(update);
-                return Task.FromResult(details with { Stamina = 10 });
+                saved.Add(change);
+                return Task.FromResult(Initial with { Name = "Rion", Stamina = 30, StaminaLimit = 999 });
             },
         });
-        var cut = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
-        cut.Type("New Stamina balance", "10");
-        cut.Type("New Spell Shards balance", "100");
-        cut.Type("New Lucre balance", "11200");
-        cut.Press("Save Lucre");
+        var screen = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
+        screen.Type("New Stamina balance", "72");
+        screen.Type("New player name", " Rion ");
 
-        When("I save just the stamina balance");
-        cut.Press("Save Stamina");
+        When("I save the name");
+        screen.Press("Save player name");
 
-        Then("I expect only the pending fields with the updated version");
-        details.Lucre.Should().Be(11200);
-        updates.Should().ContainSingle().Which.Should().Be(new AccountUpdate(8, null, null, null, 10, null));
-        cut.Field("New Spell Shards balance").Value.Should().Be("100");
-        cut.Field("New Event stamina balance").Value.Should().Be("40");
+        Then("I expect the trimmed name and pending stamina");
+        saved.Should().Equal(new AccountNameChange("Quilta", " Rion "));
+        screen.Field("New player name").Value.Should().Be("Rion");
+        screen.Field("New Stamina balance").Value.Should().Be("72");
+        screen.Status.Should().Contain("Player name saved");
     }
 
     [Theory(DisplayName = "Account detail should save through the inventory editor for ")]
@@ -1017,5 +1008,61 @@ public class AccountDetailTests : BunitContext
 
         Then("I expect only its inventory balance to be submitted with the original amount");
         saved.Should().Equal((id, new AccountBalanceChange(5, 25)));
+    }
+
+    [Theory(DisplayName = "Account detail should save only the requested balance for ")]
+    [InlineData("Stamina", 30)]
+    [InlineData("Event stamina", 40)]
+    public void Test41(string field, int expected)
+    {
+        Given("a player with two stamina bars and a pending name change");
+        var account = Initial with { Stamina = 30, EventStamina = 40, StaminaLimit = 999, EventStaminaLimit = 999 };
+        var saved = new List<AccountBalanceChange>();
+        Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient
+        {
+            Account = _ => Task.FromResult(account),
+            SetStamina = (_, change) =>
+            {
+                saved.Add(change);
+                return Task.FromResult(account with { Stamina = change.Amount });
+            },
+            SetEventStamina = (_, change) =>
+            {
+                saved.Add(change);
+                return Task.FromResult(account with { EventStamina = change.Amount });
+            },
+        });
+        var screen = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
+        screen.Type("New player name", "Rion");
+        screen.Type($"New {field} balance", "123");
+
+        When("I save one stamina bar");
+        screen.Press($"Save {field}");
+
+        Then("I expect only that bar to change");
+        saved.Should().Equal(new AccountBalanceChange(expected, 123));
+        screen.Field("New player name").Value.Should().Be("Rion");
+        screen.Section($"Set {field.ToLowerInvariant()}").Text.Should().Contain("Current: 123");
+    }
+
+    [Fact(DisplayName = "Account detail should reload a name changed by another session")]
+    public void Test42()
+    {
+        Given("a stale name");
+        var loads = 0;
+        Services.AddSingleton<IGarethApiClient>(new StubGarethApiClient
+        {
+            Account = _ => Task.FromResult(++loads == 1 ? Initial : Initial with { Name = "Rion" }),
+            SetName = (_, _) => throw new HttpRequestException("Stale name", null, HttpStatusCode.Conflict),
+        });
+        var screen = this.Show<AccountDetail>(parameters => parameters.Add(page => page.UserId, UserId));
+        screen.Type("New player name", "Other");
+
+        When("I submit the outdated change");
+        screen.Press("Save player name");
+
+        Then("I expect the latest name and a conflict message");
+        screen.Field("New player name").Value.Should().Be("Rion");
+        screen.Alert.Should().Contain("player name changed");
     }
 }

@@ -8,10 +8,6 @@ public interface IGarethApiClient
 
     Task<IReadOnlyList<AccountSummary>> ListAccountsAsync(CancellationToken cancellationToken = default);
 
-    Task<AccountDetails> GetAccountEditorAsync(long userId, CancellationToken cancellationToken = default);
-
-    Task<AccountDetails> UpdateAccountAsync(long userId, AccountUpdate update, CancellationToken cancellationToken = default);
-
     Task<AccountBalanceSummary> GetAccountAsync(long userId, CancellationToken cancellationToken = default);
 
     Task<PlayerTransferPackage> ExportPlayerAsync(long userId, CancellationToken cancellationToken = default);
@@ -25,6 +21,12 @@ public interface IGarethApiClient
     Task<AccountBalanceSummary> SetSpellShardsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
     Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+
+    Task<AccountBalanceSummary> SetNameAsync(long userId, AccountNameChange change, CancellationToken cancellationToken = default);
+
+    Task<AccountBalanceSummary> SetStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+
+    Task<AccountBalanceSummary> SetEventStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
     Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 

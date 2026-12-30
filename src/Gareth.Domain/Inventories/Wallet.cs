@@ -80,20 +80,6 @@ public sealed class Wallet(int gems, IEnumerable<Balance> items, IEnumerable<Bal
         return Gems;
     }
 
-    internal void SetBalances(int? gems, int? lucre, int? releaseCelebrationHarvestTokens)
-    {
-        Gems = gems ?? Gems;
-        if (lucre is { } quantity)
-        {
-            Points.Set(new Balance(Balances.LucrePointId, quantity));
-        }
-
-        if (releaseCelebrationHarvestTokens is { } tokens)
-        {
-            Items.Set(new Balance(Balances.ReleaseCelebrationHarvestTokenItemId, tokens));
-        }
-    }
-
     internal void SpendItems(IEnumerable<Balance> items, string? details = null)
     {
         if (!Items.TrySpend(items))

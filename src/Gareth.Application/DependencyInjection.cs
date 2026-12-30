@@ -58,7 +58,6 @@ public static class DependencyInjection
             .AddTransient<IRankingService, RankingService>()
             .AddTransient<IInviteService, InviteService>()
             .AddTransient<IAccountOverviewService, AccountOverviewService>()
-            .AddTransient<IAccountEditorService, AccountEditorService>()
             .AddTransient<IServerOverviewService, ServerOverviewService>()
             .AddTransient<IAssetService, AssetService>()
             .AddTransient<IHomeService, HomeService>()

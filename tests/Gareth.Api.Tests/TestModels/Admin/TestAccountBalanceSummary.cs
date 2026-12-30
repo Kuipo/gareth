@@ -14,6 +14,14 @@ public sealed record TestAccountBalanceSummary
 
     public required int LoginDays { get; init; }
 
+    public required int Stamina { get; init; }
+
+    public required int EventStamina { get; init; }
+
+    public required int StaminaLimit { get; init; }
+
+    public required int EventStaminaLimit { get; init; }
+
     public required IReadOnlyList<TestEventPointSummary> EventPoints { get; init; }
 
     public required long PlayerVersion { get; init; }
