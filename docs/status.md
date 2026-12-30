@@ -26,6 +26,7 @@ doesn't mention may not work either.
 - Summons with spirit crystals or tickets, at the game's prices, including the half-price first ×10 and step-ups. The
   ones for spirit crystals only open on their original dates, so the game must show a date in the original year. A new
   server does ([the game's date](tools.md#the-games-date)).
+- [Launch welcome gifts](welcome-gifts.md), including Primm (Strong and Sweet), Spirit Crystals, Seamless Synergy, both icons and Awakening Orbs.
 - Levels from battles, Experience Tomes and Stat Serums.
 - Limit breaking, evolving, awakening and selling.
 - Weapons: changing, swapping and locking, and weapon experience.
