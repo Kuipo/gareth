@@ -49,6 +49,10 @@ public sealed record PlayerParts
 
     public required GiftBox GiftBox { get; init; }
 
+    public bool PrimmWelcomeGiftIssued { get; init; }
+
+    public bool LaunchBonusesIssued { get; init; }
+
     public required LotteryBook LotteryBook { get; init; }
 
     public required ExchangeLedger ExchangeLedger { get; init; }

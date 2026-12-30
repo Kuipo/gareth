@@ -60,7 +60,14 @@ internal class PlayerService(
     {
         await rankingService.PayRewardsAsync(userId);
 
-        var player = (await playerChanges.ApplyAsync(userId, player => (Player: player, Gifts: player.ReceiveTutorialGifts()), signIn => signIn.Gifts.Count > 0))
+        var player = (await playerChanges.ApplyAsync(userId, player =>
+        {
+            var tutorialGifts = player.ReceiveTutorialGifts();
+            var signedInAt = timeProvider.GetUtcNow();
+            var welcomeGiftIssued = player.ReceivePrimmWelcomeGift(masterDataProvider, signedInAt);
+            var bonusesIssued = player.ReceiveLaunchBonuses(masterDataProvider, signedInAt);
+            return (Player: player, Changed: tutorialGifts.Count > 0 || welcomeGiftIssued || bonusesIssued);
+        }, signIn => signIn.Changed))
             .Player;
         var now = timeProvider.GetUtcNow();
 

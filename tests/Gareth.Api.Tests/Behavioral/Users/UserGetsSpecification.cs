@@ -10,7 +10,7 @@ using Gareth.Infrastructure.Providers.Database.DataModels;
 
 namespace Gareth.Api.Tests.Behavioral.Users;
 
-public class UserGetsSpecification : IClassFixture<WebApplicationFactoryFixture>
+public partial class UserGetsSpecification : IClassFixture<WebApplicationFactoryFixture>
 {
     private const long AvatarWeaponId = 3201000032;
     private const long CompanionWeaponId = 3201000021;
