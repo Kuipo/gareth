@@ -27,7 +27,7 @@ public sealed class AdminSetAccountCrystalsSpecification : IDisposable
         _databaseMock.Setup(database => database.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
             .Returns((PlayerDataModel saved) =>
             {
-                _player = saved;
+                _player = saved with { Version = saved.Version + 1 };
                 return Task.FromResult(DocumentSave.Saved);
             });
         _client = _context.CreateClient();
@@ -55,7 +55,7 @@ public sealed class AdminSetAccountCrystalsSpecification : IDisposable
             StaminaLimit = int.MaxValue,
             EventStaminaLimit = int.MaxValue,
             EventPoints = [],
-            PlayerVersion = 0,
+            PlayerVersion = 1,
             TraderPoints = [],
             InventoryItems = [],
         });
