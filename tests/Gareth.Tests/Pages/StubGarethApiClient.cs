@@ -23,6 +23,12 @@ public sealed class StubGarethApiClient : IGarethApiClient
 
     public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetLoginDays { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
 
+    public Func<long, AccountNameChange, Task<AccountBalanceSummary>> SetName { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
+    public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetStamina { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
+    public Func<long, AccountBalanceChange, Task<AccountBalanceSummary>> SetEventStamina { get; init; } = (_, _) => throw new HttpRequestException("Not stubbed");
+
     public Func<long, long, AccountBalanceChange, Task<AccountBalanceSummary>> SetEventPoints { get; init; } = (_, _, _) => throw new HttpRequestException("Not stubbed");
 
     public Func<long, long, AccountBalanceChange, Task<AccountBalanceSummary>> SetTraderPoints { get; init; } = (_, _, _) => throw new HttpRequestException("Not stubbed");
@@ -75,6 +81,12 @@ public sealed class StubGarethApiClient : IGarethApiClient
     public Task<AccountBalanceSummary> SetSpellShardsAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetSpellShards(userId, change);
 
     public Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetLoginDays(userId, change);
+
+    public Task<AccountBalanceSummary> SetNameAsync(long userId, AccountNameChange change, CancellationToken cancellationToken = default) => SetName(userId, change);
+
+    public Task<AccountBalanceSummary> SetStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetStamina(userId, change);
+
+    public Task<AccountBalanceSummary> SetEventStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) => SetEventStamina(userId, change);
 
     public Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         SetEventPoints(userId, masterPointId, change);

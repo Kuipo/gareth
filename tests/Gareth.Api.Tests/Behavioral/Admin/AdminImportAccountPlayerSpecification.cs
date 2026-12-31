@@ -239,6 +239,28 @@ public sealed class AdminImportAccountPlayerSpecification : IDisposable
         return package with { Player = player, Sha256 = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(player))) };
     }
 
+    [Fact(DisplayName = "Admin import account player should accept the version returned by a preceding balance edit")]
+    public async Task Test10()
+    {
+        Given("the destination account just saved a new Lucre balance");
+        var package = await ExportAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/admin/accounts/1000002/lucre")
+        {
+            Content = JsonContent.Create(new TestAccountBalanceChange { ExpectedAmount = 0, Amount = 350 }),
+        };
+        request.Headers.Add(AdminHeaders.ApiKey, Defaults.AdminKey);
+        var saved = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+        var balances = await saved.ReadContentAsAsync<TestAccountBalanceSummary>();
+
+        When("I import using the version the dashboard received");
+        var response = await ImportAsync(new TestAccountPlayerImportRequest { Package = package, ExpectedTargetVersion = balances.PlayerVersion });
+
+        Then("I expect the import to succeed without refreshing the account first");
+        response.ShouldHaveStatusCode(HttpStatusCode.OK);
+        _target.Name.Should().Be("Trevor");
+        _target.Version.Should().Be(5);
+    }
+
     private async Task<TestPlayerTransferPackage> ExportAsync()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/admin/accounts/1000006/export");

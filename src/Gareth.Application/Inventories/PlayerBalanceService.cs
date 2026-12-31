@@ -3,6 +3,7 @@ using Gareth.Domain.Inventories;
 using Gareth.Domain.Players;
 using Gareth.Domain.Providers.MasterData;
 using Gareth.Domain.SharedKernel;
+using Gareth.Domain.Staminas;
 
 namespace Gareth.Application.Inventories;
 
@@ -14,6 +15,12 @@ internal class PlayerBalanceService(
 {
     public async Task<PlayerBalances> GetAsync(long userId) =>
         BalancesOf(await playerRepository.GetByNumberAsync(IdOf(userId).AccountNumber) ?? throw NotFound(userId));
+
+    public Task<PlayerBalances> SetNameAsync(long userId, string? expectedName, string name) =>
+        EditAsync(userId, player => player.EditName(expectedName, name));
+
+    public Task<PlayerBalances> SetStaminaAsync(long userId, bool isEvent, BalanceEdit edit) =>
+        EditAsync(userId, player => player.EditStamina(isEvent, edit, masterDataProvider, timeProvider.GetUtcNow()));
 
     public Task<PlayerBalances> SetLucreAsync(long userId, BalanceEdit edit) =>
         EditAsync(userId, player => player.EditLucre(edit));
@@ -42,7 +49,7 @@ internal class PlayerBalanceService(
 
     private async Task<PlayerBalances> EditAsync(long userId, Func<Player, bool> edit)
     {
-        var (balances, _) = await playerChanges.ApplyAsync(
+        var (balances, saved) = await playerChanges.ApplyAsync(
             IdOf(userId),
             player =>
             {
@@ -52,16 +59,17 @@ internal class PlayerBalanceService(
             },
             result => result.IsChanged);
 
-        return balances;
+        return saved ? balances with { PlayerVersion = balances.PlayerVersion + 1 } : balances;
     }
 
     private PlayerBalances BalancesOf(Player player)
     {
         var now = timeProvider.GetUtcNow();
+        var status = player.StatusAt(now, masterDataProvider);
 
         return new PlayerBalances(
             player.UserId.Value,
-            string.IsNullOrWhiteSpace(player.Profile.Name) ? null : player.Profile.Name,
+            player.AccountName,
             player.Points.Of(Balances.LucrePointId).Quantity,
             player.Gems,
             [
@@ -82,6 +90,10 @@ internal class PlayerBalanceService(
         {
             SpellShards = player.Points.Of(Balances.SpellShardPointId).Quantity,
             LoginDays = player.LoginDays(masterDataProvider),
+            Stamina = status.Stamina.Quantity,
+            EventStamina = status.EventStamina.Quantity,
+            StaminaLimit = StaminaBars.CeilingOf(false, masterDataProvider),
+            EventStaminaLimit = StaminaBars.CeilingOf(true, masterDataProvider),
             EventPoints =
             [
                 .. masterDataProvider.EventPoints.Select(point => new EventPointBalance(

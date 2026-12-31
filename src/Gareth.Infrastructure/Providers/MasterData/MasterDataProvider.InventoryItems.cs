@@ -10,10 +10,11 @@ internal sealed partial class MasterDataProvider
         Load("MasterCharacterExpItem.json", stream => ReadInventoryItems(stream, "MasterCharacterExpItemId"), options.Directory)
             .Concat(Load("MasterEquipmentExpItem.json", stream => ReadInventoryItems(stream, "MasterEquipmentExpItemId"), options.Directory))
             .Concat(Load("MasterMemoryGemExpItem.json", stream => ReadInventoryItems(stream, "MasterMemoryGemExpItemId"), options.Directory))
+            .Concat(Load("MasterBoostItem.json", stream => ReadInventoryItems(stream, "MasterBoostItemId"), options.Directory))
             .Concat(Load("MasterStatusWaterItem.json", stream => ReadInventoryItems(stream, "MasterStatusWaterItemId"), options.Directory))
             .Concat(Load("MasterCharacterAwakeItem.json", stream => ReadInventoryItems(stream, "MasterCharacterAwakeItemId"), options.Directory))
             .Concat(Load("MasterManaBoardItem.json", stream => ReadInventoryItems(stream, "MasterManaBoardItemId"), options.Directory))
-            .Concat(Load("MasterStaminaItem.json", ReadSpFillers, options.Directory))
+            .Concat(Load("MasterStaminaItem.json", stream => ReadInventoryItems(stream, "MasterStaminaItemId"), options.Directory))
             .Concat(Load("MasterLottery.json", ReadHarvestTickets, options.Directory))
             .ToDictionary();
 
@@ -31,11 +32,6 @@ internal sealed partial class MasterDataProvider
                 row.TryGetProperty("MaxLimit", out var limit) ? limit.GetInt32() : 0))
             .Where(row => row.MaxLimit > 0)
             .ToDictionary(row => row.MasterItemId);
-
-    private static Dictionary<long, InventoryItemRow> ReadSpFillers(Stream stream) =>
-        ReadInventoryItems(stream, "MasterStaminaItemId")
-            .Where(item => item.Key is 1062001 or 1062002)
-            .ToDictionary();
 
     private static Dictionary<long, InventoryItemRow> ReadHarvestTickets(Stream stream) =>
         JsonSerializer.Deserialize<List<HarvestTicketRow>>(stream, SerializationOptions)!

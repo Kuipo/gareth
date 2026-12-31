@@ -22,6 +22,12 @@ public interface IGarethApiClient
 
     Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
+    Task<AccountBalanceSummary> SetNameAsync(long userId, AccountNameChange change, CancellationToken cancellationToken = default);
+
+    Task<AccountBalanceSummary> SetStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+
+    Task<AccountBalanceSummary> SetEventStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default);
+
     Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default);
 
     Task<AccountBalanceSummary> SetTraderPointsAsync(long userId, long masterLotteryPointItemId, AccountBalanceChange change, CancellationToken cancellationToken = default);

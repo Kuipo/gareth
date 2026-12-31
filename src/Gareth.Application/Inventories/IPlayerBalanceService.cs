@@ -6,6 +6,10 @@ public interface IPlayerBalanceService
 {
     Task<PlayerBalances> GetAsync(long userId);
 
+    Task<PlayerBalances> SetNameAsync(long userId, string? expectedName, string name);
+
+    Task<PlayerBalances> SetStaminaAsync(long userId, bool isEvent, BalanceEdit edit);
+
     Task<PlayerBalances> SetLucreAsync(long userId, BalanceEdit edit);
 
     Task<PlayerBalances> SetFreeCrystalsAsync(long userId, BalanceEdit edit);

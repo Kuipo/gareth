@@ -28,7 +28,7 @@ public sealed class AdminSetAccountLucreSpecification : IDisposable
         _databaseMock.Setup(database => database.UpdatePlayerAsync(It.IsAny<PlayerDataModel>()))
             .Returns((PlayerDataModel saved) =>
             {
-                _player = saved;
+                _player = saved with { Version = saved.Version + 1 };
                 return Task.FromResult(DocumentSave.Saved);
             });
         _client = _context.CreateClient();
@@ -54,8 +54,12 @@ public sealed class AdminSetAccountLucreSpecification : IDisposable
             FreeCrystals = 50,
             SpellShards = 0,
             LoginDays = 0,
+            Stamina = 50,
+            EventStamina = 50,
+            StaminaLimit = int.MaxValue,
+            EventStaminaLimit = int.MaxValue,
             EventPoints = [],
-            PlayerVersion = 0,
+            PlayerVersion = 1,
             TraderPoints = [],
             InventoryItems = [],
         });
@@ -106,6 +110,10 @@ public sealed class AdminSetAccountLucreSpecification : IDisposable
             FreeCrystals = 50,
             SpellShards = 0,
             LoginDays = 0,
+            Stamina = 50,
+            EventStamina = 50,
+            StaminaLimit = int.MaxValue,
+            EventStaminaLimit = int.MaxValue,
             EventPoints = [],
             PlayerVersion = 0,
             TraderPoints = [],
