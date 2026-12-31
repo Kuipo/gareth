@@ -44,6 +44,8 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
 
         _context.Mock<IMasterDataProvider>().Setup(provider => provider.InventoryItems).Returns(
         [
+            new InventoryItemMasterInfo(1100001, 99999, ReleaseWindow.Always),
+            new InventoryItemMasterInfo(1100004, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(UnnamedItemId, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(AwakeningOrbId, 99999, ReleaseWindow.Always),
             new InventoryItemMasterInfo(HarvestTicketId, 99999, ReleaseWindow.Always),
@@ -111,6 +113,24 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
                 MasterItemId = AwakeningOrbId,
                 Name = "Awakening Orb",
                 Category = "Awakening Orbs",
+                Quantity = 0,
+                MaxLimit = 99999,
+                IsOpen = true,
+            },
+            new TestInventoryItemSummary
+            {
+                MasterItemId = 1100004,
+                Name = "Curious Cookies",
+                Category = "Boost items",
+                Quantity = 0,
+                MaxLimit = 99999,
+                IsOpen = true,
+            },
+            new TestInventoryItemSummary
+            {
+                MasterItemId = 1100001,
+                Name = "Ample Incense",
+                Category = "Boost items",
                 Quantity = 0,
                 MaxLimit = 99999,
                 IsOpen = true,
@@ -246,6 +266,31 @@ public sealed class AdminSetAccountInventoryItemSpecification : IDisposable
         response.ShouldHaveStatusCode(HttpStatusCode.OK);
         _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = LargeSpFillerId, Quantity = 9999 });
         _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 });
+    }
+
+    [Theory(DisplayName = "Admin set account inventory item should preserve both SP Filler balances when saving ")]
+    [InlineData("Curious Cookies", 1100004)]
+    [InlineData("Ample Incense", 1100001)]
+    public async Task Test10(string _, long boostId)
+    {
+        Given("the player owns both sizes of SP Filler");
+        _player = _player with
+        {
+            Items =
+            [
+                new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 },
+                new BalanceDataModel { MasterId = LargeSpFillerId, Quantity = 7 },
+            ],
+        };
+
+        When("I set the boost balance");
+        var response = await SetAsync(boostId, new TestAccountBalanceChange { ExpectedAmount = 0, Amount = 25 });
+
+        Then("I expect only the boost to be added");
+        response.ShouldHaveStatusCode(HttpStatusCode.OK);
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = boostId, Quantity = 25 });
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = SmallSpFillerId, Quantity = 4 });
+        _player.Items.Should().ContainEquivalentOf(new BalanceDataModel { MasterId = LargeSpFillerId, Quantity = 7 });
     }
 
     private async Task<HttpResponseMessage> GetAsync()

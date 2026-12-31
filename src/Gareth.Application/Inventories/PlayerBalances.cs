@@ -14,5 +14,13 @@ public sealed record PlayerBalances(
 
     public int LoginDays { get; init; }
 
+    public int Stamina { get; init; }
+
+    public int EventStamina { get; init; }
+
+    public int StaminaLimit { get; init; }
+
+    public int EventStaminaLimit { get; init; }
+
     public long PlayerVersion { get; init; }
 }

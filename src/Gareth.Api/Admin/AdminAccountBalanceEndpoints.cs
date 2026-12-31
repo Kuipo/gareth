@@ -12,6 +12,9 @@ public static class AdminAccountBalanceEndpoints
         admin.MapPut(AdminRoutes.AccountCrystals, SetCrystalsAsync).WithName("AdminSetAccountCrystals");
         admin.MapPut(AdminRoutes.AccountSpellShards, SetSpellShardsAsync).WithName("AdminSetAccountSpellShards");
         admin.MapPut(AdminRoutes.AccountLoginDays, SetLoginDaysAsync).WithName("AdminSetAccountLoginDays");
+        admin.MapPut(AdminRoutes.AccountName, SetNameAsync).WithName("AdminSetAccountName");
+        admin.MapPut(AdminRoutes.AccountStamina, SetStaminaAsync).WithName("AdminSetAccountStamina");
+        admin.MapPut(AdminRoutes.AccountEventStamina, SetEventStaminaAsync).WithName("AdminSetAccountEventStamina");
         admin.MapPut(AdminRoutes.AccountTraderPoints, SetTraderPointsAsync).WithName("AdminSetAccountTraderPoints");
         admin.MapPut(AdminRoutes.AccountEventPoints, SetEventPointsAsync).WithName("AdminSetAccountEventPoints");
         admin.MapPut(AdminRoutes.AccountInventoryItem, SetInventoryItemAsync).WithName("AdminSetAccountInventoryItem");
@@ -54,6 +57,30 @@ public static class AdminAccountBalanceEndpoints
         long userId, AccountBalanceChange change, IPlayerBalanceService playerBalanceService)
     {
         var balances = await playerBalanceService.SetLoginDaysAsync(userId, change.ToEdit());
+
+        return TypedResults.Ok(balances.ToSummary());
+    }
+
+    private static async Task<IResult> SetNameAsync(
+        long userId, AccountNameChange change, IPlayerBalanceService playerBalanceService)
+    {
+        var balances = await playerBalanceService.SetNameAsync(userId, change.ExpectedName, change.Name);
+
+        return TypedResults.Ok(balances.ToSummary());
+    }
+
+    private static async Task<IResult> SetStaminaAsync(
+        long userId, AccountBalanceChange change, IPlayerBalanceService playerBalanceService)
+    {
+        var balances = await playerBalanceService.SetStaminaAsync(userId, false, change.ToEdit());
+
+        return TypedResults.Ok(balances.ToSummary());
+    }
+
+    private static async Task<IResult> SetEventStaminaAsync(
+        long userId, AccountBalanceChange change, IPlayerBalanceService playerBalanceService)
+    {
+        var balances = await playerBalanceService.SetStaminaAsync(userId, true, change.ToEdit());
 
         return TypedResults.Ok(balances.ToSummary());
     }

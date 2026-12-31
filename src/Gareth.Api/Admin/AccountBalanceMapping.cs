@@ -14,6 +14,10 @@ public static class AccountBalanceMapping
             PlayerVersion = balances.PlayerVersion,
             SpellShards = balances.SpellShards,
             LoginDays = balances.LoginDays,
+            Stamina = balances.Stamina,
+            EventStamina = balances.EventStamina,
+            StaminaLimit = balances.StaminaLimit,
+            EventStaminaLimit = balances.EventStaminaLimit,
             TraderPoints =
             [
                 .. balances.TraderPoints.Select(point => new TraderPointSummary(

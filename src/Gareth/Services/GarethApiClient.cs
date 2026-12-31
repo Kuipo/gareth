@@ -47,6 +47,15 @@ public class GarethApiClient(HttpClient httpClient) : IGarethApiClient
     public Task<AccountBalanceSummary> SetLoginDaysAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/login-days", change, cancellationToken);
 
+    public Task<AccountBalanceSummary> SetNameAsync(long userId, AccountNameChange change, CancellationToken cancellationToken = default) =>
+        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/name", change, cancellationToken);
+
+    public Task<AccountBalanceSummary> SetStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
+        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/stamina", change, cancellationToken);
+
+    public Task<AccountBalanceSummary> SetEventStaminaAsync(long userId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
+        PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/event-stamina", change, cancellationToken);
+
     public Task<AccountBalanceSummary> SetEventPointsAsync(long userId, long masterPointId, AccountBalanceChange change, CancellationToken cancellationToken = default) =>
         PutAccountBalanceAsync($"{AdminRoutes.Accounts}/{userId}/event-points/{masterPointId}", change, cancellationToken);
 
@@ -156,7 +165,7 @@ public class GarethApiClient(HttpClient httpClient) : IGarethApiClient
             ?? throw new HttpRequestException("The API returned no game date.");
     }
 
-    private async Task<AccountBalanceSummary> PutAccountBalanceAsync(string path, AccountBalanceChange change, CancellationToken cancellationToken)
+    private async Task<AccountBalanceSummary> PutAccountBalanceAsync<T>(string path, T change, CancellationToken cancellationToken)
     {
         using var response = await httpClient.PutAsJsonAsync(path, change, cancellationToken);
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)

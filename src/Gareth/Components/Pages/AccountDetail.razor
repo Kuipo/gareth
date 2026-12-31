@@ -38,6 +38,25 @@ else
         </div>
     </dl>
 
+    <section class="panel point-editor" aria-labelledby="profile-heading">
+        <h2 id="profile-heading">Player name</h2>
+        <form class="balance-form" @onsubmit="SaveNameAsync" @onsubmit:preventDefault>
+            <label for="account-name">New player name</label>
+            <input id="account-name" type="text" autocomplete="off" required disabled="@busy"
+                   @bind:event="oninput" @bind:get="pendingName?.Name ?? account.Name"
+                   @bind:set="value => pendingName = new AccountNameChange(account.Name, value ?? string.Empty)" />
+            <button class="button button-primary" type="submit" disabled="@(!CanSaveName)">Save player name</button>
+        </form>
+        @if (nameError is not null)
+        {
+            <p role="alert" class="notice notice-error">@nameError</p>
+        }
+        else if (nameSaved && pendingName is null)
+        {
+            <p role="status" class="notice notice-ok">Player name saved.</p>
+        }
+    </section>
+
     <div class="balance-panels">
         <section class="panel" aria-labelledby="lucre-heading">
             <h2 id="lucre-heading">Set Lucre</h2>
@@ -62,6 +81,20 @@ else
             <p class="hint">Login days can only increase. Claimed login rewards stay claimed.</p>
             <BalanceEditor InputId="login-days-amount" Name="Login days" InputLabel="New login-day total" Quantity="account.LoginDays" MaxLimit="LoginDaysLimit" Disabled="busy"
                            Save="change => SaveAsync(() => Api.SetLoginDaysAsync(UserId, change))" />
+        </section>
+
+        <section class="panel" aria-labelledby="stamina-heading">
+            <h2 id="stamina-heading">Set stamina</h2>
+            <p class="hint">Current: @Format(account.Stamina) · Limit: @Format(account.StaminaLimit)</p>
+            <BalanceEditor InputId="account-stamina" Name="Stamina" Quantity="account.Stamina" MaxLimit="account.StaminaLimit" Disabled="busy"
+                           Save="change => SaveAsync(() => Api.SetStaminaAsync(UserId, change))" />
+        </section>
+
+        <section class="panel" aria-labelledby="event-stamina-heading">
+            <h2 id="event-stamina-heading">Set event stamina</h2>
+            <p class="hint">Current: @Format(account.EventStamina) · Limit: @Format(account.EventStaminaLimit)</p>
+            <BalanceEditor InputId="account-event-stamina" Name="Event stamina" Quantity="account.EventStamina" MaxLimit="account.EventStaminaLimit" Disabled="busy"
+                           Save="change => SaveAsync(() => Api.SetEventStaminaAsync(UserId, change))" />
         </section>
     </div>
 
@@ -128,6 +161,11 @@ else
     private AccountBalanceSummary? account;
     private string? loadError;
     private bool busy;
+    private AccountNameChange? pendingName;
+    private string? nameError;
+    private bool nameSaved;
+
+    private bool CanSaveName => !busy && !string.IsNullOrWhiteSpace(pendingName?.Name) && pendingName.Name.Trim() != account?.Name;
 
     private string DisplayName => string.IsNullOrWhiteSpace(account?.Name) ? "(not named yet)" : account.Name;
 
@@ -148,6 +186,27 @@ else
             "Could not load the account.",
             async () => account = await Api.GetAccountAsync(UserId),
             (System.Net.HttpStatusCode.NotFound, "This account has no enrolled player."));
+        pendingName = null;
+        nameError = null;
+        nameSaved = false;
+    }
+
+    private async Task SaveNameAsync()
+    {
+        if (!CanSaveName || pendingName is not { } change)
+        {
+            return;
+        }
+
+        nameError = await ApiCall.ChangeAsync(
+            "Could not save the player name.",
+            () => SaveAsync(() => Api.SetNameAsync(UserId, change)),
+            (System.Net.HttpStatusCode.Conflict, "The player name changed. Review the current name and try again."));
+        nameSaved = nameError is null;
+        if (nameSaved)
+        {
+            pendingName = null;
+        }
     }
 
     private async Task SaveAsync(Func<Task<AccountBalanceSummary>> save)

@@ -6,6 +6,33 @@ namespace Gareth.Domain.Players;
 
 public sealed partial class Player
 {
+    public string? AccountName => string.IsNullOrWhiteSpace(Profile.Name) ? null : Profile.Name;
+
+    public bool EditName(string? expectedName, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl))
+        {
+            throw new GameException(GameErrorType.PlayerNameInvalid);
+        }
+
+        if (AccountName != expectedName)
+        {
+            throw new GameException(GameErrorType.AccountBalanceChanged);
+        }
+
+        var trimmed = name.Trim();
+        if (Profile.Name == trimmed)
+        {
+            return false;
+        }
+
+        UpdateProfile(trimmed, null, null, null);
+        return true;
+    }
+
+    public bool EditStamina(bool isEvent, BalanceEdit edit, IMasterDataProvider masterDataProvider, DateTimeOffset now) =>
+        _staminaBars.Edit(isEvent, edit, Rank.Level, Region, masterDataProvider, now);
+
     public bool EditLucre(BalanceEdit edit) => _wallet.EditLucre(edit);
 
     public bool EditSpellShards(BalanceEdit edit) => _wallet.EditSpellShards(edit);

@@ -381,4 +381,10 @@ public enum GameErrorType
 
     [Description("Login days must be a whole number from zero to 9,999 and cannot be reduced.")]
     LoginDaysInvalid,
+
+    [Description("Enter a nonblank player name without control characters.")]
+    PlayerNameInvalid,
+
+    [Description("Stamina must be a whole number within its recovery limit.")]
+    StaminaBalanceInvalid,
 }
